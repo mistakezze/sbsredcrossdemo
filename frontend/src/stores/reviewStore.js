@@ -8,65 +8,65 @@ const DAY = 86400000
 const seedReviews = [
   {
     id: 1001,
-    locationId: 1,
+    locationId: 101,
     roleKey: 'volunteer',
     userName: '志愿者',
     rating: 5,
-    content: '讲解志愿者非常专业，二楼战地救护复原区看得眼眶发热。建议挑周三上午来，人少且刚好有免费讲解。',
+    content: '站在南京东路与广西路一带重新读1904年的成立经过，才真正理解上海为什么会成为中国红十字运动的重要起点。',
     timestamp: Date.now() - DAY * 3
   },
   {
     id: 1002,
-    locationId: 1,
+    locationId: 102,
     roleKey: 'guest',
     userName: '游客用户',
     rating: 4,
-    content: '展陈扎实，AR 组装担架的互动很有意思。唯一遗憾是文创区偏小，想买个纪念徽章没太多选择。',
+    content: '盆汤弄丝业会馆这个地名很有历史感。结合展陈稿里的章程和分会建立过程，会更清楚早期红十字组织怎样运转。',
     timestamp: Date.now() - DAY * 6
   },
   {
     id: 1003,
-    locationId: 2,
+    locationId: 103,
     roleKey: 'member',
     userName: '注册用户',
     rating: 4,
-    content: '一楼的爱心捐赠墙可以写字，工作人员很耐心地介绍了志愿者注册流程，当场就填了表。',
+    content: '九江路的总办事处旧址适合放在路线中段参观，能把北京总会和上海总办事处之间的关系讲明白。',
     timestamp: Date.now() - DAY * 2
   },
   {
     id: 1004,
-    locationId: 3,
+    locationId: 104,
     roleKey: 'venue',
     userName: '企业/地点用户',
     rating: 5,
-    content: '作为共建单位来参访过一次，仓储调度中心的数字化程度超出预期，物资出入库全程扫码可追溯。',
+    content: '光启路179号这一段让我第一次把沪城分会、上海市分会和现在的上海市红十字会联系成了一条完整脉络。',
     timestamp: Date.now() - DAY * 9
   },
   {
     id: 1005,
-    locationId: 4,
+    locationId: 105,
     roleKey: 'volunteer',
     userName: '志愿者',
     rating: 5,
-    content: '门诊大厅的钢琴角真的能缓解焦虑，这个设计很人道。院史馆里的百年病历值得细看。',
+    content: '华山医院不只是现代医院，也是中国红十字会早期医学教育和护理培养的重要节点，这条历史线索很值得补进路线。',
     timestamp: Date.now() - DAY * 5
   },
   {
     id: 1006,
-    locationId: 6,
+    locationId: 108,
     roleKey: 'member',
     userName: '注册用户',
     rating: 5,
-    content: '带孩子参加了周末急救训练营，两个小时孩子完全投入，还拿了结业小证书，回家路上一直在讲。',
+    content: '国际饭店把淞沪抗战时期的上海国际委员会与城市建筑连接起来，站在街口读这段历史很有现场感。',
     timestamp: Date.now() - DAY * 1
   },
   {
     id: 1007,
-    locationId: 8,
+    locationId: 109,
     roleKey: 'guest',
     userName: '游客用户',
     rating: 4,
-    content: '公园免费开放，博爱广场适合散步，秋天来最好。承诺墙上的手写卡片挺打动人的。',
+    content: '新闸路856号的合署办公记录补充了抗战后红十字组织复员的细节，适合安排在城市北侧的历史路线里。',
     timestamp: Date.now() - DAY * 12
   }
 ]

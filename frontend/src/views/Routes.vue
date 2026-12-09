@@ -7,8 +7,8 @@
       <!-- 页面头部 -->
       <div class="pc-page-header">
         <div class="pc-page-badge">路线推荐</div>
-        <h1 class="pc-page-title">上海红十字地点游览路线</h1>
-        <p class="pc-page-subtitle">从博物馆到救灾中心，从医疗机构到国际代表处，循着先驱者的足迹，探索上海这座红十字之城。</p>
+        <h1 class="pc-page-title">{{ routeMeta.title }}</h1>
+        <p class="pc-page-subtitle">{{ routeMeta.summary }}</p>
       </div>
 
       <!-- Tab 切换 -->
@@ -76,7 +76,10 @@
 
         <!-- 路线说明 -->
         <div class="pc-route-info">
-          <div class="pc-info-title"><AppIcon name="clipboard" size="18" /> 推荐游览顺序</div>
+          <div class="pc-info-title"><AppIcon name="clipboard" size="18" /> {{ routeMeta.title }} · 推荐顺序</div>
+          <p class="pc-route-document-note">
+            {{ routeMeta.duration }} · {{ routeMeta.transport }} · 共 {{ sortedLocations.length }} 站
+          </p>
           <div class="pc-info-steps">
             <div
               v-for="(loc, index) in sortedLocations"
@@ -107,8 +110,8 @@
             <div class="route-ai-hero-icon"><AppIcon name="sparkles" size="24" /></div>
             <div class="route-ai-hero-copy">
               <span class="route-ai-eyebrow">AI ROUTE PLANNER</span>
-              <h3>把一天交给更聪明的路线</h3>
-              <p>告诉 AI 你的时间、起点和兴趣，它会筛选地点、安排顺序并补充交通与实用信息。</p>
+              <h3>按展陈主题规划红十字历史路线</h3>
+              <p>从运动起源、组织沿革、战时救护到当代红会，让 AI 帮你梳理一条有史料依据的城市路线。</p>
             </div>
             <div class="route-ai-orbit" aria-hidden="true">
               <AppIcon name="brain" size="22" />
@@ -163,7 +166,7 @@
                 v-model="customQuestion"
                 class="pc-ask-textarea"
                 rows="2"
-                placeholder="例如：我上午 9 点从虹桥火车站出发，想在下午 3 点前游览 3 个最有故事感的红十字地点，帮忙安排路线和交通"
+                placeholder="例如：我想用一天时间了解上海红十字运动从1904年到当代的组织沿革，请按历史顺序安排地点和交通"
                 @keydown.enter.ctrl="submitCustom"
               ></textarea>
               <button
@@ -362,8 +365,8 @@
       <!-- 页面头部（紧凑） -->
       <div class="mobile-page-header">
         <div class="mobile-page-badge">路线推荐</div>
-        <h1 class="mobile-page-title">上海红十字地点游览路线</h1>
-        <p class="mobile-page-subtitle">从博物馆到救灾中心，循着先驱者的足迹探索红十字之城。</p>
+        <h1 class="mobile-page-title">{{ routeMeta.title }}</h1>
+        <p class="mobile-page-subtitle">从1904年运动起源到今天的上海市红十字会，按文献线索探索城市历史。</p>
       </div>
 
       <!-- Tab 切换（全宽度按钮样式） -->
@@ -419,7 +422,8 @@
 
         <!-- 路线说明（简化为列表样式） -->
         <div class="mobile-route-info">
-          <div class="mobile-info-title"><AppIcon name="clipboard" size="15" /> 游览顺序</div>
+          <div class="mobile-info-title"><AppIcon name="clipboard" size="15" /> {{ routeMeta.title }}</div>
+          <p class="mobile-route-document-note">{{ routeMeta.duration }} · {{ routeMeta.transport }} · {{ sortedLocations.length }} 站</p>
           <div class="mobile-info-steps">
             <div
               v-for="(loc, index) in sortedLocations"
@@ -449,8 +453,8 @@
             <div class="route-ai-hero-icon"><AppIcon name="sparkles" size="21" /></div>
             <div class="route-ai-hero-copy">
               <span class="route-ai-eyebrow">AI ROUTE PLANNER</span>
-              <h3>你的专属红十字半日游</h3>
-              <p>选择旅行主题，AI 会结合时间与兴趣安排地点顺序和参观节奏。</p>
+              <h3>按展陈主题规划历史路线</h3>
+              <p>选择红十字历史主题，AI 会结合文献内容和可用时间安排参观顺序。</p>
             </div>
             <div class="route-ai-orbit" aria-hidden="true">
               <AppIcon name="brain" size="18" />
@@ -814,7 +818,7 @@ const { isMobile } = useViewport()
 const route = useRoute()
 const router = useRouter()
 
-const { locations } = useLocationStore()
+const { locations, routeLocations, routeMeta } = useLocationStore()
 const { hasCheckedIn, addCheckin, getCheckinNote, getCheckinTime } = useCheckinStore()
 const { currentRoleKey, currentUser, can } = useUserStore()
 const {
@@ -834,7 +838,7 @@ const draftRating = ref(0)
 const draftContent = ref('')
 
 const sortedLocations = computed(() => {
-  return locations.value
+  return routeLocations.value.length ? routeLocations.value : locations.value
 })
 
 // ==============================
@@ -926,34 +930,34 @@ const switchTab = (tab) => {
 const presetQuestions = [
   {
     icon: 'clock',
-    label: '半天（3-4小时）能走完的精华路线',
-    hint: '时间紧凑，优先串联核心地标',
+    label: '半天走完上海红十字运动起源线',
+    hint: '重点参观1904年成立地与早期会务旧址',
     tag: '热门'
   },
   {
-    icon: 'baby',
-    label: '适合儿童的红十字精神启蒙路线',
-    hint: '互动体验与轻松安全的参观动线'
+    icon: 'route',
+    label: '从沪城分会到上海市红十字会的组织沿革路线',
+    hint: '串联光启路、汉口路和北京西路'
   },
   {
-    icon: 'book',
-    label: '以博物馆和历史地标为主的深度路线',
-    hint: '沿着历史脉络理解上海红十字运动'
-  },
-  {
-    icon: 'city',
-    label: '一天内游览所有红十字地点的完整路线',
-    hint: '一次串联全城，适合深度探索'
+    icon: 'firstAid',
+    label: '以红十字医疗救护为主的历史路线',
+    hint: '从总医院、分院到战时救护现场'
   },
   {
     icon: 'heart',
-    label: '以医疗救助机构为主的感人路线',
-    hint: '从医疗救护现场感受人道温度'
+    label: '淞沪抗战中的上海红十字人道救援路线',
+    hint: '走进国际委员会、南市难民区和上海南站'
   },
   {
-    icon: 'camera',
-    label: '适合拍照打卡的网红路线',
-    hint: '兼顾建筑、展陈与城市风景'
+    icon: 'globe',
+    label: '上海红十字人道外交与城市救助路线',
+    hint: '从日侨遣返到越南难民救助'
+  },
+  {
+    icon: 'users',
+    label: '红十字青少年与高校组织发展路线',
+    hint: '探访少年宫、复旦大学与华东政法学院'
   },
 ]
 
@@ -1075,7 +1079,12 @@ const askAI = async (question, isCustom) => {
       name: l.name,
       category: l.category,
       location: l.location,
-      description: l.description + '（历史背景：' + l.history + '；亮点：' + (l.highlights || []).join('、') + '）'
+      description:
+        l.description +
+        '（历史背景：' + l.history +
+        '；亮点：' + (l.highlights || []).join('、') +
+        '；来源：' + (l.source || '展陈稿') +
+        '；参观提示：' + (l.visitNote || '以现场开放情况为准') + '）'
     }))
   }
 
@@ -1375,55 +1384,66 @@ const mockPools = {
   },
 }
 
-const pickRandom = (arr) => arr[Math.floor(Math.random() * arr.length)]
-
 const generateMockRoute = (question) => {
-  const locs = locations.value
-  const takeHalf = question.includes('半天') || question.includes('3-4小时') || question.includes('精华')
-  const takeAll = question.includes('一天') || question.includes('完整') || question.includes('全部')
-  const takeCount = takeHalf ? 4 : (takeAll ? locs.length : Math.min(5, locs.length))
+  const allLocations = routeLocations.value.length ? routeLocations.value : locations.value
+  const asksForDay =
+    question.includes('一天') || question.includes('完整') || question.includes('全部')
+  const asksForHalfDay =
+    question.includes('半天') || question.includes('3-4小时') || question.includes('精华')
+  const asksForMedical =
+    question.includes('医疗') || question.includes('救护') || question.includes('医院')
+  const asksForYouth =
+    question.includes('青少年') || question.includes('学校') || question.includes('儿童')
+  const asksForDiplomacy =
+    question.includes('外交') || question.includes('国际') || question.includes('难民')
+  const asksForOrganization =
+    question.includes('组织') || question.includes('旧址') || question.includes('制度')
 
-  const sortedLocs = [...locs]
-  const isKids = question.includes('儿童') || question.includes('青少年')
-  const isMuseum = question.includes('博物馆') || question.includes('历史') || question.includes('深度')
-  const isMedical = question.includes('医疗') || question.includes('救助') || question.includes('感人')
-  if (isKids) sortedLocs.sort((a, b) => (a.category === '青少年教育' ? -1 : 1))
-  if (isMuseum) sortedLocs.sort((a, b) => (a.category === '博物馆' ? -1 : 1))
-  if (isMedical) sortedLocs.sort((a, b) => (a.category === '医疗机构' ? -1 : 1))
+  let candidates = [...allLocations]
+  if (asksForMedical) {
+    candidates = candidates.filter(location =>
+      ['医疗机构', '战时救护'].includes(location.category)
+    )
+  } else if (asksForYouth) {
+    candidates = candidates.filter(location =>
+      ['青少年工作', '学校红十字'].includes(location.category)
+    )
+  } else if (asksForDiplomacy) {
+    candidates = candidates.filter(location => location.category === '人道外交')
+  } else if (asksForOrganization) {
+    candidates = candidates.filter(location =>
+      ['诞生地', '组织旧址', '沪城分会', '当代红会'].includes(location.category)
+    )
+  }
+  if (!candidates.length) candidates = [...allLocations]
 
-  const picked = sortedLocs.slice(0, takeCount)
+  const takeCount = asksForDay
+    ? candidates.length
+    : asksForHalfDay
+      ? Math.min(5, candidates.length)
+      : Math.min(6, candidates.length)
+  const picked = candidates.slice(0, takeCount)
 
-  const steps = picked.map((loc, idx) => {
-    const pool = mockPools[loc.category] || mockPools['默认']
-    return {
-      name: loc.name,
-      meta: `预计参观 ${40 + idx * 10} 分钟（${loc.category}）`,
-      desc: pickRandom(pool.desc) + ' ' + loc.description,
-      history: pickRandom(pool.history),
-      best_time: isKids
-        ? '周末上午 10:00-12:00 最佳，孩子精力充沛、互动项目齐全。'
-        : isMedical
-          ? '建议工作日下午 14:00-16:00，人流相对较少。'
-          : '工作日上午 9:30-11:30 最佳，团队参观较少，可以安静观展。',
-      ticket: '免费开放，无需购票。建议提前通过官方公众号预约；部分场馆每周一闭馆维护。',
-      highlights: pool.highlights,
-      photo_spots: pool.photoSpots,
-      nearby_food: pool.nearbyFood,
-      practical_tips: pool.practicalTips,
-      tips: [
-        pickRandom(['请遵守场馆规定，勿使用闪光灯拍照', '部分展品需预约才能近距离观看', '馆内禁止饮食', '可使用讲解器，更深入了解展品背后的故事']),
-        pickRandom(['可关注官方公众号获取最新活动信息', '停车不便，建议公共交通', '馆内设有无障碍通道', '周边餐饮选择丰富']),
-      ],
-    }
-  })
+  const steps = picked.map((location, index) => ({
+    name: location.name,
+    meta: `${location.location} · ${location.category} · 建议停留 ${30 + index * 5} 分钟`,
+    desc: location.description,
+    history: location.history,
+    best_time: '建议上午出发，按历史顺序分段参观；办公和医疗场所请避开繁忙时段。',
+    ticket: '旧址和公共场馆的开放情况以现场及官方发布为准，部分地点仅适合外观参观。',
+    highlights: location.highlights,
+    photo_spots: [],
+    nearby_food: '',
+    practical_tips: [
+      location.visitNote,
+      '旧址分布跨越黄浦、静安等区域，建议使用地铁和步行串联。'
+    ]
+  }))
 
-  // 路线生成过程：每次抽取的措辞也不同
-  const processVariants = [
-    `首先根据您的提问（"${question || '默认推荐'}"）识别主题与可用时间，从地点库中按主题相关性挑选了 ${picked.length} 个代表性场馆；接着按主题连续性与参观节奏由浅入深地排列浏览顺序，避免主题重复并保持体验连贯；然后估算每站参观时长，确保总耗时与您的时间相匹配；最后补充参观亮点、餐饮与拍照点等实用信息，方便落地执行。`,
-    `这次路线生成的思路如下：先解构您的需求（"${question || '默认推荐'}"），拆出主题、时间、兴趣三要素；再从地点库中按契合度打分，挑出得分最高的 ${picked.length} 个点；随后设计一条『由抽象到具象』『由历史到当下』的参观动线；最后用附近餐饮、拍照机位、实用贴士把整条路线『包圆』，让您拿起来就能用。`,
-    `为您规划时考虑了三个维度：①主题契合度，确保每个馆都与您的兴趣相关；②节奏合理性，避免长途奔波；③信息完整性，把参观时间、餐饮、拍照点都打包好。这次共挑选了 ${picked.length} 个地点，按主题递进的方式串成完整动线。`,
-  ]
-  const process = pickRandom(processVariants)
+  const process =
+    `根据“${question || routeMeta.title}”，先从两份展陈稿整理出的地点库中筛选符合主题的站点，` +
+    `再按照历史时间和组织发展顺序排列 ${steps.length} 站。路线只使用文献中有明确地点线索的地址，` +
+    '并保留旧址现状与开放限制提示。'
 
   return { steps, process }
 }
@@ -1924,6 +1944,13 @@ const clearAnswer = () => {
   text-align: center;
   margin-bottom: 26px;
   letter-spacing: 1px;
+}
+
+.pc-route-document-note {
+  margin: -14px 0 24px;
+  color: #79636a;
+  font-size: 12px;
+  text-align: center;
 }
 
 .pc-info-steps {
@@ -2967,6 +2994,13 @@ const clearAnswer = () => {
   text-align: center;
   margin-bottom: 16px;
   letter-spacing: 0.5px;
+}
+
+.mobile-route-document-note {
+  margin: -8px 0 14px;
+  color: #79636a;
+  font-size: 10px;
+  text-align: center;
 }
 
 .mobile-info-steps {

@@ -13,6 +13,11 @@ const routes = [
     component: () => import('../views/Routes.vue')
   },
   {
+    path: '/museum',
+    name: 'Museum',
+    component: () => import('../views/Museum.vue')
+  },
+  {
     path: '/map',
     name: 'Map',
     component: () => import('../views/Map.vue')

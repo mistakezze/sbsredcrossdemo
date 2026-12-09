@@ -1,14 +1,9 @@
-const LOCATION_TEMPLATES = [
-  { id: 1, category: '博物馆' },
-  { id: 2, category: '机构' },
-  { id: 3, category: '救灾中心' },
-  { id: 4, category: '医疗机构' },
-  { id: 5, category: '国际组织' },
-  { id: 6, category: '青少年教育' },
-  { id: 7, category: '公益机构' },
-  { id: 8, category: '纪念公园' },
-  { id: 9, category: '志愿服务站' }
-]
+import { HERITAGE_LOCATIONS } from './heritageLocations'
+
+const LOCATION_TEMPLATES = HERITAGE_LOCATIONS.map(location => ({
+  id: location.id,
+  category: location.category
+}))
 
 const ACTIVITY_TYPE_IDS = {
   training: [2001, 2003, 2009],

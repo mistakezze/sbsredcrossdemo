@@ -6,8 +6,8 @@
     <header v-if="!isMobile" class="pc-map-header">
       <div class="pc-header-text">
         <span class="pc-header-badge"><AppIcon name="map" size="13" /> 红十字地图</span>
-        <h1 class="pc-header-title">上海红十字地点地图</h1>
-        <p class="pc-header-desc">基于真实地理坐标，定位你身边的历史与现代红十字地点，一路打卡连线。</p>
+        <h1 class="pc-header-title">上海红十字历史地点地图</h1>
+        <p class="pc-header-desc">依据中国馆与上海馆展陈稿，梳理红十字运动在上海的诞生地、会址、医疗机构与救援现场。</p>
       </div>
       <div class="pc-header-stats">
         <div class="pc-stat-card">
@@ -30,8 +30,8 @@
 
     <header v-else class="m-map-header">
       <span class="m-header-badge"><AppIcon name="map" size="13" /> 红十字地图</span>
-      <h1 class="m-header-title">上海红十字地点地图</h1>
-      <p class="m-header-desc">真实坐标定位 · 点亮每一处红十字足迹</p>
+      <h1 class="m-header-title">上海红十字历史地点地图</h1>
+      <p class="m-header-desc">从展陈文献中定位会址、救护现场与组织旧址</p>
       <div class="m-header-stats">
         <div class="m-stat">
           <span class="m-stat-value">{{ stats.all.done }}<i>/{{ stats.all.total }}</i></span>

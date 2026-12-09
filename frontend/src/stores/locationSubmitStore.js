@@ -2,6 +2,7 @@ import { ref, computed } from 'vue'
 
 const STORAGE_KEY = 'redcross_place_submissions'
 const DAY = 86400000
+const LEGACY_MAP_DEMO_IDS = new Set([5002])
 
 // 上传地点可选的类别
 export const PLACE_CATEGORIES = [
@@ -130,7 +131,9 @@ export const usePlaceSubmitStore = () => {
 
   // 已通过审核的地点，会被合并进地点库
   const approvedLocations = computed(() =>
-    submissionsRef.value.filter(s => s.status === 'approved')
+    submissionsRef.value.filter(
+      s => s.status === 'approved' && !LEGACY_MAP_DEMO_IDS.has(s.id)
+    )
   )
 
   const pendingList = computed(() =>

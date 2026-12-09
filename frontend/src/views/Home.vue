@@ -61,14 +61,44 @@
           </div>
           <div class="hero-actions">
             <router-link to="/routes" class="btn btn-primary">
-              <span>开启旅程</span>
+              <span>开启历史路线</span>
               <span class="btn-arrow"><AppIcon name="arrowRight" /></span>
             </router-link>
-            <router-link to="/checkins" class="btn btn-secondary">
-              <span>我的打卡</span>
+            <router-link to="/museum" class="btn btn-secondary">
+              <span>进入历史馆</span>
               <span class="btn-arrow"><AppIcon name="arrowRight" /></span>
             </router-link>
           </div>
+        </div>
+      </section>
+
+      <!-- 首页探索中枢 -->
+      <section class="pc-section home-explore-section">
+        <div class="pc-section-header home-explore-heading">
+          <div class="section-tag">开始探索</div>
+          <h2 class="pc-section-title">从一页历史，走进一座城市</h2>
+          <p class="pc-section-subtitle">历史、地点、路线与行动，从这里进入您的红十字文化之旅</p>
+        </div>
+        <div class="home-explore-grid">
+          <router-link
+            v-for="item in exploreItems"
+            :key="item.key"
+            :to="item.to"
+            class="home-explore-card"
+            :class="`is-${item.key}`"
+          >
+            <div class="home-explore-card-top">
+              <span class="home-explore-icon"><AppIcon :name="item.icon" size="22" /></span>
+              <span class="home-explore-arrow"><AppIcon name="arrowRight" size="16" /></span>
+            </div>
+            <span class="home-explore-eyebrow">{{ item.eyebrow }}</span>
+            <h3>{{ item.title }}</h3>
+            <p>{{ item.description }}</p>
+            <div class="home-explore-tags">
+              <span v-for="tag in item.tags" :key="tag">{{ tag }}</span>
+            </div>
+            <div class="home-explore-meta">{{ item.meta }}</div>
+          </router-link>
         </div>
       </section>
 
@@ -80,66 +110,24 @@
           <p class="pc-section-subtitle">那些以博爱精神改变世界的人们</p>
         </div>
 
-        <div class="pc-figures-carousel">
-          <button
-            class="carousel-arrow prev"
-            :class="{ disabled: figureIndex === 0 }"
-            @click="figureIndex > 0 && figureIndex--"
-            aria-label="上一个"
+        <div class="pc-content-card-grid pc-people-grid">
+          <article
+            v-for="figure in figures"
+            :key="figure.id"
+            class="pc-content-card"
+            :style="{ '--accent-color': figure.color }"
           >
-            <AppIcon name="arrowLeft" size="20" />
-          </button>
-
-          <div class="carousel-viewport">
-            <transition name="slide-fade" mode="out-in">
-              <div
-                :key="figureIndex"
-                class="pc-figure-card large"
-                :style="{ '--accent-color': figures[figureIndex]?.color }"
-              >
-                <div class="pc-figure-portrait large">
-                  <div class="portrait-glow"></div>
-                  <div class="portrait-icon">
-                    <span class="portrait-h"></span>
-                    <span class="portrait-v"></span>
-                  </div>
-                  <div class="portrait-ring"></div>
-                </div>
-                <div class="pc-figure-content">
-                  <div class="pc-figure-meta">
-                    <span class="figure-years">{{ figures[figureIndex]?.years }}</span>
-                  </div>
-                  <h3 class="pc-figure-name large">{{ figures[figureIndex]?.name }}</h3>
-                  <p class="figure-en large">{{ figures[figureIndex]?.enName }}</p>
-                  <p class="pc-figure-title-line large">{{ figures[figureIndex]?.title }}</p>
-                  <p class="pc-figure-desc large">{{ figures[figureIndex]?.description }}</p>
-                  <div class="pc-figure-achievement large">
-                    <AppIcon name="trophy" size="15" /> {{ figures[figureIndex]?.achievement }}
-                  </div>
-                  <blockquote v-if="figures[figureIndex]?.quote" class="figure-quote large">「{{ figures[figureIndex]?.quote }}」</blockquote>
-                </div>
-              </div>
-            </transition>
-          </div>
-
-          <button
-            class="carousel-arrow next"
-            :class="{ disabled: figureIndex === figures.length - 1 }"
-            @click="figureIndex < figures.length - 1 && figureIndex++"
-            aria-label="下一个"
-          >
-            <AppIcon name="chevronRight" size="20" />
-          </button>
-
-          <div class="carousel-dots">
-            <span
-              v-for="(_, i) in figures"
-              :key="i"
-              class="dot"
-              :class="{ active: i === figureIndex }"
-              @click="figureIndex = i"
-            ></span>
-          </div>
+            <div class="pc-content-card-top">
+              <span class="pc-content-accent">{{ figure.years }}</span>
+              <span class="pc-content-en">{{ figure.enName }}</span>
+            </div>
+            <h3>{{ figure.name }}</h3>
+            <p class="pc-content-role">{{ figure.title }}</p>
+            <p class="pc-content-desc">{{ figure.description }}</p>
+            <div class="pc-content-tags">
+              <span><AppIcon name="trophy" size="11" /> {{ figure.achievement }}</span>
+            </div>
+          </article>
         </div>
       </section>
 
@@ -151,72 +139,35 @@
           <p class="pc-section-subtitle">承载人道精神的标志性建筑与场所</p>
         </div>
 
-        <div class="pc-locations-carousel">
-          <button
-            class="carousel-arrow prev"
-            :class="{ disabled: locationIndex === 0 }"
-            @click="locationIndex > 0 && locationIndex--"
-            aria-label="上一个"
+        <div class="pc-content-card-grid pc-location-grid">
+          <router-link
+            v-for="location in featuredLocations"
+            :key="location.id"
+            to="/map"
+            class="pc-content-card pc-content-location-card"
+            :style="{ '--accent-color': location.color }"
           >
-            <AppIcon name="arrowLeft" size="20" />
-          </button>
-
-          <div class="carousel-viewport">
-            <transition name="slide-fade" mode="out-in">
-              <router-link
-                :key="locationIndex"
-                :to="`/routes`"
-                class="pc-location-card large"
-                :style="{ '--accent-color': locations[locationIndex]?.color }"
-              >
-                <div class="pc-location-image large">
-                  <img v-if="locations[locationIndex]?.image" :src="locations[locationIndex]?.image" :alt="locations[locationIndex]?.name" />
-                  <template v-else>
-                    <div class="placeholder-cross">
-                      <span class="ph-h"></span>
-                      <span class="ph-v"></span>
-                    </div>
-                  </template>
-                  <div class="location-category large">{{ locations[locationIndex]?.category }}</div>
-                  <div v-if="locations[locationIndex] && hasCheckedIn(locations[locationIndex]?.id)" class="location-checked large">
-                    <span class="check-icon"><AppIcon name="check" size="13" /></span>
-                    <span>已打卡</span>
-                  </div>
-                </div>
-                <div class="pc-location-body large">
-                  <h3 class="pc-location-name large">{{ locations[locationIndex]?.name }}</h3>
-                  <div class="location-place large">
-                    <AppIcon name="pin" size="14" /> {{ locations[locationIndex]?.location }}
-                  </div>
-                  <p class="pc-location-desc large">{{ locations[locationIndex]?.description }}</p>
-                  <div class="location-highlights large">
-                    <span v-for="(h, i) in (locations[locationIndex]?.highlights || []).slice(0, 3)" :key="i" class="highlight-tag">{{ h }}</span>
-                    <span v-if="(locations[locationIndex]?.highlights?.length || 0) > 3" class="highlight-tag more">+{{ locations[locationIndex].highlights.length - 3 }}</span>
-                  </div>
-                </div>
-              </router-link>
-            </transition>
-          </div>
-
-          <button
-            class="carousel-arrow next"
-            :class="{ disabled: locationIndex === locations.length - 1 }"
-            @click="locationIndex < locations.length - 1 && locationIndex++"
-            aria-label="下一个"
-          >
-            <AppIcon name="chevronRight" size="20" />
-          </button>
-
-          <div class="carousel-dots">
-            <span
-              v-for="(_, i) in locations"
-              :key="i"
-              class="dot"
-              :class="{ active: i === locationIndex }"
-              @click="locationIndex = i"
-            ></span>
-          </div>
+            <div class="pc-content-card-top">
+              <span class="pc-content-accent">{{ location.category }}</span>
+              <span v-if="hasCheckedIn(location.id)" class="pc-content-checked">
+                <AppIcon name="check" size="11" /> 已打卡
+              </span>
+            </div>
+            <h3>{{ location.name }}</h3>
+            <p class="pc-content-location">
+              <AppIcon name="pin" size="12" />
+              {{ location.location }}
+            </p>
+            <p class="pc-content-desc">{{ location.description }}</p>
+            <div class="pc-content-tags">
+              <span v-for="tag in (location.highlights || []).slice(0, 2)" :key="tag">{{ tag }}</span>
+            </div>
+          </router-link>
         </div>
+        <router-link to="/map" class="pc-content-more">
+          查看全部 {{ locations.length }} 处历史地点
+          <AppIcon name="arrowRight" size="15" />
+        </router-link>
       </section>
 
       <!-- ===================== 历史时间线（PC端） ===================== -->
@@ -258,9 +209,10 @@
             v-for="(fact, index) in redCrossFacts"
             :key="index"
             class="pc-fact-card"
+            :style="{ '--accent-color': fact.color }"
             @click="openFactModal(fact)"
           >
-            <div class="pc-fact-icon">{{ fact.icon }}</div>
+            <div class="pc-fact-icon"><AppIcon :name="fact.icon" size="26" /></div>
             <h4 class="pc-fact-title">{{ fact.title }}</h4>
             <p class="pc-fact-desc">{{ fact.desc }}</p>
           </div>
@@ -326,12 +278,67 @@
 
         <div class="mobile-hero-actions">
           <router-link to="/routes" class="mobile-btn-primary"><AppIcon name="route" size="15" /> 开启旅程</router-link>
-          <router-link to="/checkins" class="mobile-btn-secondary"><AppIcon name="clipboard" size="15" /> 我的打卡</router-link>
+          <router-link to="/museum" class="mobile-btn-secondary"><AppIcon name="book" size="15" /> 进入历史馆</router-link>
+        </div>
+      </section>
+
+      <!-- 移动端探索中枢 -->
+      <section class="mobile-section home-explore-mobile">
+        <div class="mobile-section-header">
+          <div class="mobile-section-title-wrap">
+            <span class="mobile-section-emoji"><AppIcon name="sparkles" size="18" /></span>
+            <h2 class="mobile-section-title">从这里开始</h2>
+          </div>
+          <span class="mobile-section-count">5 个入口</span>
+        </div>
+        <div class="home-explore-grid is-mobile">
+          <router-link
+            v-for="item in exploreItems"
+            :key="item.key"
+            :to="item.to"
+            class="home-explore-card"
+            :class="`is-${item.key}`"
+          >
+            <div class="home-explore-card-top">
+              <span class="home-explore-icon"><AppIcon :name="item.icon" size="19" /></span>
+              <span class="home-explore-arrow"><AppIcon name="arrowRight" size="14" /></span>
+            </div>
+            <span class="home-explore-eyebrow">{{ item.eyebrow }}</span>
+            <h3>{{ item.title }}</h3>
+            <p>{{ item.description }}</p>
+            <div class="home-explore-tags">
+              <span v-for="tag in item.tags" :key="tag">{{ tag }}</span>
+            </div>
+            <div class="home-explore-meta">{{ item.meta }}</div>
+          </router-link>
+        </div>
+      </section>
+
+      <!-- 移动端百年时间线 -->
+      <section class="mobile-section home-mobile-timeline">
+        <div class="mobile-section-header">
+          <div class="mobile-section-title-wrap">
+            <span class="mobile-section-emoji"><AppIcon name="history" size="18" /></span>
+            <h2 class="mobile-section-title">百年历程</h2>
+          </div>
+          <span class="mobile-section-count">{{ timelineEvents.length }} 个节点</span>
+        </div>
+        <div class="home-mobile-timeline-scroll">
+          <article
+            v-for="event in timelineEvents"
+            :key="event.year"
+            class="home-mobile-timeline-card"
+            :style="{ '--event-color': event.color }"
+          >
+            <span class="home-mobile-timeline-year">{{ event.year }}</span>
+            <h3>{{ event.title }}</h3>
+            <p>{{ event.desc }}</p>
+          </article>
         </div>
       </section>
 
       <!-- 移动端 人物区（横滑卡片） -->
-      <section class="mobile-section">
+      <section class="mobile-section home-mobile-figures">
         <div class="mobile-section-header">
           <div class="mobile-section-title-wrap">
             <span class="mobile-section-emoji"><AppIcon name="users" size="18" /></span>
@@ -340,37 +347,29 @@
           <span class="mobile-section-count">{{ figures.length }} 位</span>
         </div>
 
-        <div class="mobile-figure-scroll">
-          <div class="mobile-figure-track">
-            <div
-              v-for="figure in figures"
-              :key="figure.id"
-              class="mobile-figure-card-snap"
-              :style="{ '--accent-color': figure.color }"
-            >
-              <div class="mobile-figure-avatar large">
-                <span class="mobile-avatar-h"></span>
-                <span class="mobile-avatar-v"></span>
-              </div>
-              <div class="mobile-figure-info">
-                <div class="mobile-figure-head">
-                  <span class="mobile-figure-name">{{ figure.name }}</span>
-                  <span class="mobile-figure-years">{{ figure.years }}</span>
-                </div>
-                <p class="mobile-figure-title">{{ figure.title }}</p>
-                <p class="mobile-figure-desc">{{ figure.description }}</p>
-                <div class="mobile-figure-tags">
-                  <span class="mobile-tag achievement"><AppIcon name="trophy" size="12" /> {{ figure.achievement }}</span>
-                </div>
-                <blockquote v-if="figure.quote" class="mobile-figure-quote">「{{ figure.quote }}」</blockquote>
-              </div>
+        <div class="home-mobile-archive-scroll">
+          <article
+            v-for="figure in figures"
+            :key="figure.id"
+            class="home-mobile-archive-card"
+            :style="{ '--accent-color': figure.color }"
+          >
+            <div class="home-mobile-archive-top">
+              <span>{{ figure.years }}</span>
+              <small>{{ figure.enName }}</small>
             </div>
-          </div>
+            <h3>{{ figure.name }}</h3>
+            <p class="home-mobile-archive-role">{{ figure.title }}</p>
+            <p class="home-mobile-archive-desc">{{ figure.description }}</p>
+            <div class="home-mobile-archive-tags">
+              <span>{{ figure.achievement }}</span>
+            </div>
+          </article>
         </div>
       </section>
 
       <!-- 移动端 地点区（横滑卡片） -->
-      <section class="mobile-section">
+      <section class="mobile-section home-mobile-locations">
         <div class="mobile-section-header">
           <div class="mobile-section-title-wrap">
             <span class="mobile-section-emoji"><AppIcon name="pin" size="18" /></span>
@@ -379,39 +378,33 @@
           <span class="mobile-section-count">{{ locations.length }} 处</span>
         </div>
 
-        <div class="mobile-location-scroll">
-          <div class="mobile-location-track">
-            <router-link
-              v-for="loc in locations"
-              :key="loc.id"
-              :to="`/routes`"
-              class="mobile-location-card-snap"
-              :style="{ '--accent-color': loc.color }"
-            >
-              <div class="mobile-location-image">
-                <img v-if="loc.image" :src="loc.image" :alt="loc.name" />
-                <template v-else>
-                  <span class="mobile-loc-icon-h"></span>
-                  <span class="mobile-loc-icon-v"></span>
-                </template>
-                <div class="mobile-location-cat">{{ loc.category }}</div>
-                <div v-if="hasCheckedIn(loc.id)" class="mobile-location-checked"><AppIcon name="check" size="12" /></div>
-              </div>
-              <div class="mobile-location-info">
-                <h3 class="mobile-location-name">{{ loc.name }}</h3>
-                <div class="mobile-location-place"><AppIcon name="pin" size="13" /> {{ loc.location }}</div>
-                <p class="mobile-location-desc">{{ loc.description }}</p>
-                <div class="mobile-location-tags">
-                  <span v-for="(h, i) in loc.highlights.slice(0, 3)" :key="i" class="mobile-tag">{{ h }}</span>
-                </div>
-              </div>
-            </router-link>
-          </div>
+        <div class="home-mobile-archive-scroll">
+          <router-link
+            v-for="location in locations"
+            :key="location.id"
+            to="/map"
+            class="home-mobile-archive-card"
+            :style="{ '--accent-color': location.color }"
+          >
+            <div class="home-mobile-archive-top">
+              <span>{{ location.category }}</span>
+              <small v-if="hasCheckedIn(location.id)">已打卡</small>
+            </div>
+            <h3>{{ location.name }}</h3>
+            <p class="home-mobile-archive-role">
+              <AppIcon name="pin" size="12" />
+              {{ location.location }}
+            </p>
+            <p class="home-mobile-archive-desc">{{ location.description }}</p>
+            <div class="home-mobile-archive-tags">
+              <span v-for="tag in (location.highlights || []).slice(0, 2)" :key="tag">{{ tag }}</span>
+            </div>
+          </router-link>
         </div>
       </section>
 
       <!-- 移动端 红十字小知识 -->
-      <section class="mobile-section">
+      <section class="mobile-section home-mobile-facts">
         <div class="mobile-section-header">
           <div class="mobile-section-title-wrap">
             <span class="mobile-section-emoji"><AppIcon name="lightbulb" size="18" /></span>
@@ -474,19 +467,73 @@
 </template>
 
 <script setup>
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { useFigureStore } from '../stores/figureStore'
 import { useLocationStore } from '../stores/locationStore'
 import { useCheckinStore } from '../stores/checkinStore'
+import { useActivityStore } from '../stores/activityStore'
 import { useViewport } from '../composables/useViewport'
 
 const { figures } = useFigureStore()
 const { locations } = useLocationStore()
 const { hasCheckedIn, checkinCount } = useCheckinStore()
+const { approvedActivities } = useActivityStore()
 const { isMobile } = useViewport()
 
-const figureIndex = ref(0)
-const locationIndex = ref(0)
+const featuredLocations = computed(() => locations.value.slice(0, 8))
+
+const exploreItems = computed(() => [
+  {
+    key: 'history',
+    to: '/museum',
+    icon: 'book',
+    eyebrow: 'HISTORY HALL',
+    title: '红十字历史馆',
+    description: '沿时间脉络阅读中国红十字运动的起源、救护与组织变迁。',
+    meta: '2 个展馆 · 11 个主题',
+    tags: ['中国馆', '上海馆']
+  },
+  {
+    key: 'map',
+    to: '/map',
+    icon: 'map',
+    eyebrow: 'LOCATION MAP',
+    title: '历史地点地图',
+    description: '查找展陈稿中的成立地、会址、医院与救援现场。',
+    meta: `${locations.value.length} 处地点`,
+    tags: ['历史地点', '现代地点']
+  },
+  {
+    key: 'routes',
+    to: '/routes',
+    icon: 'route',
+    eyebrow: 'HERITAGE ROUTE',
+    title: '百年历史路线',
+    description: '按历史顺序串联上海红十字运动的重要城市现场。',
+    meta: '11 站 · 约 1 天',
+    tags: ['固定路线', 'AI 规划']
+  },
+  {
+    key: 'activities',
+    to: '/activities',
+    icon: 'calendar',
+    eyebrow: 'EVENTS',
+    title: '红十字活动',
+    description: '发现急救培训、志愿服务与人道主题活动。',
+    meta: `${approvedActivities.value.length} 场活动`,
+    tags: ['报名', '评价']
+  },
+  {
+    key: 'checkins',
+    to: '/checkins',
+    icon: 'clipboard',
+    eyebrow: 'MY JOURNEY',
+    title: '我的足迹',
+    description: '记录已到访的历史地点与个人参观感受。',
+    meta: `${checkinCount.value} 条记录`,
+    tags: ['打卡', '游览感受']
+  }
+])
 
 const timelineEvents = [
   {
@@ -2583,5 +2630,783 @@ const closeFactModal = () => {
 .mobile-fact-title,
 .mobile-guide-title {
   color: var(--home-ink);
+}
+
+/* ==========================================================
+   Homepage 2026 information architecture
+   ========================================================== */
+
+.pc-hero {
+  order: 1;
+}
+
+.home-explore-section {
+  order: 2;
+  padding-top: 28px;
+  padding-bottom: 24px;
+}
+
+.pc-timeline-section {
+  order: 3;
+}
+
+#pc-figures {
+  order: 4;
+}
+
+#pc-locations {
+  order: 5;
+}
+
+.pc-facts-section {
+  order: 6;
+}
+
+.home-explore-heading {
+  margin-bottom: 30px;
+}
+
+.home-explore-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-rows: 240px 240px 220px;
+  gap: 16px;
+}
+
+.home-explore-card {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  padding: 20px;
+  overflow: hidden;
+  color: var(--apple-ink);
+  text-decoration: none;
+  flex-direction: column;
+  border: 1px solid rgba(129, 2, 31, 0.09);
+  border-radius: 24px;
+  background:
+    radial-gradient(circle at 100% 0%, rgba(239, 86, 84, 0.13), transparent 34%),
+    rgba(255, 250, 244, 0.9);
+  box-shadow:
+    0 1px 2px rgba(74, 2, 20, 0.03),
+    0 14px 34px rgba(74, 2, 20, 0.065);
+  transition:
+    transform 0.28s cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 0.28s ease,
+    box-shadow 0.28s ease;
+}
+
+.home-explore-card::after {
+  content: '';
+  position: absolute;
+  right: -72px;
+  bottom: -90px;
+  width: 190px;
+  height: 190px;
+  border: 1px solid rgba(129, 2, 31, 0.055);
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 24px rgba(129, 2, 31, 0.018),
+    0 0 0 52px rgba(129, 2, 31, 0.012);
+  pointer-events: none;
+}
+
+.home-explore-card:hover {
+  transform: translateY(-4px);
+  border-color: rgba(129, 2, 31, 0.16);
+  box-shadow:
+    0 2px 5px rgba(74, 2, 20, 0.04),
+    0 22px 48px rgba(74, 2, 20, 0.1);
+}
+
+.home-explore-card.is-history {
+  grid-column: 1 / 3;
+  grid-row: 1 / 3;
+  padding: 31px;
+  color: #fff;
+  border-color: rgba(255, 255, 255, 0.1);
+  background:
+    radial-gradient(circle at 92% 4%, rgba(255, 255, 255, 0.14), transparent 31%),
+    radial-gradient(circle at 10% 110%, rgba(239, 86, 84, 0.2), transparent 34%),
+    linear-gradient(145deg, #8e0b27 0%, #69001a 55%, #3f0011 100%);
+  box-shadow: 0 22px 48px rgba(75, 6, 24, 0.2);
+}
+
+.home-explore-card.is-history::before {
+  content: '1904';
+  position: absolute;
+  top: 43%;
+  right: 28px;
+  color: rgba(255, 255, 255, 0.045);
+  font-size: clamp(90px, 10vw, 136px);
+  font-weight: 300;
+  line-height: 0.8;
+  letter-spacing: -0.08em;
+  pointer-events: none;
+}
+
+.home-explore-card.is-map {
+  grid-column: 3;
+  grid-row: 1;
+}
+
+.home-explore-card.is-routes {
+  grid-column: 3;
+  grid-row: 2;
+}
+
+.home-explore-card.is-activities {
+  grid-column: 1;
+  grid-row: 3;
+}
+
+.home-explore-card.is-checkins {
+  grid-column: 2 / 4;
+  grid-row: 3;
+  background:
+    radial-gradient(circle at 92% 0%, rgba(239, 86, 84, 0.19), transparent 38%),
+    linear-gradient(145deg, #fbe9df, #fff8f1);
+}
+
+.home-explore-card-top {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 12px;
+}
+
+.home-explore-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 46px;
+  height: 46px;
+  color: var(--apple-red-deep);
+  border: 1px solid rgba(129, 2, 31, 0.09);
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.68);
+}
+
+.home-explore-card.is-history .home-explore-icon {
+  width: 52px;
+  height: 52px;
+  color: #ffded6;
+  border-color: rgba(255, 255, 255, 0.13);
+  background: rgba(255, 255, 255, 0.085);
+}
+
+.home-explore-arrow {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 31px;
+  height: 31px;
+  color: var(--apple-red-deep);
+  border: 1px solid rgba(129, 2, 31, 0.08);
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.6);
+  transition: transform 0.24s ease;
+}
+
+.home-explore-card.is-history .home-explore-arrow {
+  color: #fff;
+  border-color: rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.home-explore-card:hover .home-explore-arrow {
+  transform: translateX(3px);
+}
+
+.home-explore-eyebrow {
+  position: relative;
+  z-index: 1;
+  color: var(--apple-red-deep);
+  font-size: 8.5px;
+  font-weight: 800;
+  letter-spacing: 0.11em;
+}
+
+.home-explore-card.is-history .home-explore-eyebrow {
+  color: #ffb3aa;
+}
+
+#app .home-explore-card h3 {
+  position: relative;
+  z-index: 1;
+  margin: 7px 0 9px;
+  color: var(--apple-ink);
+  font-size: 20px;
+  line-height: 1.25;
+  letter-spacing: -0.035em;
+}
+
+#app .home-explore-card.is-history h3 {
+  margin-top: 13px;
+  color: #fff;
+  font-size: clamp(29px, 3vw, 39px);
+}
+
+.home-explore-card > p {
+  position: relative;
+  z-index: 1;
+  display: -webkit-box;
+  margin: 0;
+  overflow: hidden;
+  flex-shrink: 0;
+  color: var(--apple-secondary);
+  font-size: 11.5px;
+  line-height: 1.65;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+.home-explore-card.is-history > p {
+  max-width: 560px;
+  color: rgba(255, 244, 239, 0.67);
+  font-size: 13px;
+  -webkit-line-clamp: 4;
+}
+
+.home-explore-tags {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.home-explore-tags span {
+  padding: 5px 8px;
+  color: var(--apple-secondary);
+  font-size: 8.5px;
+  font-weight: 600;
+  border: 1px solid rgba(129, 2, 31, 0.07);
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.48);
+}
+
+.home-explore-card.is-history .home-explore-tags span {
+  color: rgba(255, 247, 242, 0.72);
+  border-color: rgba(255, 255, 255, 0.09);
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.home-explore-meta {
+  position: relative;
+  z-index: 1;
+  margin-top: auto;
+  padding-top: 10px;
+  color: var(--apple-red-deep);
+  font-size: 10px;
+  font-weight: 750;
+  border-top: 1px solid rgba(129, 2, 31, 0.07);
+}
+
+.home-explore-card.is-history .home-explore-meta {
+  max-width: 560px;
+  color: #ffd7ce;
+  border-top-color: rgba(255, 255, 255, 0.09);
+}
+
+/* Timeline becomes a readable two-row archive instead of eight narrow columns. */
+.pc-timeline {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+  padding: 8px 0 16px;
+}
+
+.timeline-line,
+.pc-timeline-dot {
+  display: none;
+}
+
+.pc-timeline-item {
+  display: block;
+}
+
+.pc-timeline-card {
+  min-height: 176px;
+  margin-bottom: 0;
+  border-top: 0;
+  border-left: 4px solid var(--event-color);
+}
+
+.pc-timeline-year {
+  font-size: 20px;
+}
+
+.pc-timeline-title {
+  font-size: 14px;
+}
+
+.pc-timeline-desc {
+  font-size: 12px;
+}
+
+.pc-fact-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  color: var(--accent-color, var(--apple-red-deep));
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--accent-color, var(--apple-red-deep)) 10%, transparent);
+}
+
+/* Mobile reading order */
+.mobile-hero {
+  order: 1;
+}
+
+.home-explore-mobile {
+  order: 2;
+}
+
+.home-mobile-timeline {
+  order: 3;
+}
+
+.home-mobile-figures {
+  order: 4;
+}
+
+.home-mobile-locations {
+  order: 5;
+}
+
+.home-mobile-facts {
+  order: 6;
+}
+
+.mobile-footer-guide {
+  order: 7;
+}
+
+.home-explore-grid.is-mobile {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: none;
+  gap: 11px;
+}
+
+.home-explore-grid.is-mobile .home-explore-card {
+  min-height: 180px;
+  padding: 16px;
+  border-radius: 19px;
+}
+
+.home-explore-grid.is-mobile .home-explore-card.is-history {
+  grid-column: 1 / -1;
+  grid-row: auto;
+  min-height: 230px;
+  padding: 21px;
+}
+
+.home-explore-grid.is-mobile .home-explore-card.is-map,
+.home-explore-grid.is-mobile .home-explore-card.is-routes,
+.home-explore-grid.is-mobile .home-explore-card.is-activities,
+.home-explore-grid.is-mobile .home-explore-card.is-checkins {
+  grid-column: auto;
+  grid-row: auto;
+}
+
+.home-explore-grid.is-mobile .home-explore-card-top {
+  margin-bottom: 12px;
+}
+
+.home-explore-grid.is-mobile .home-explore-icon {
+  width: 38px;
+  height: 38px;
+  border-radius: 11px;
+}
+
+.home-explore-grid.is-mobile .home-explore-card.is-history .home-explore-icon {
+  width: 44px;
+  height: 44px;
+}
+
+#app .home-explore-grid.is-mobile .home-explore-card h3 {
+  font-size: 16px;
+}
+
+#app .home-explore-grid.is-mobile .home-explore-card.is-history h3 {
+  font-size: 27px;
+}
+
+.home-explore-grid.is-mobile .home-explore-card > p {
+  font-size: 9.5px;
+  -webkit-line-clamp: 2;
+}
+
+.home-explore-grid.is-mobile .home-explore-card.is-history > p {
+  font-size: 11px;
+  -webkit-line-clamp: 3;
+}
+
+.home-explore-grid.is-mobile .home-explore-tags {
+  gap: 4px;
+  margin-top: 9px;
+}
+
+.home-explore-grid.is-mobile .home-explore-card:not(.is-history) .home-explore-tags {
+  display: none;
+}
+
+.home-explore-grid.is-mobile .home-explore-tags span {
+  padding: 4px 6px;
+  font-size: 7.5px;
+}
+
+.home-explore-grid.is-mobile .home-explore-meta {
+  padding-top: 9px;
+  font-size: 8px;
+}
+
+.home-mobile-timeline-scroll {
+  display: flex;
+  gap: 11px;
+  width: max-content;
+  padding: 3px calc((100vw - 86vw) / 2) 14px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  scroll-snap-type: x mandatory;
+}
+
+.home-mobile-timeline-scroll::-webkit-scrollbar {
+  display: none;
+}
+
+.home-mobile-timeline-card {
+  width: 76vw;
+  max-width: 330px;
+  padding: 18px;
+  scroll-snap-align: center;
+  border: 1px solid rgba(129, 2, 31, 0.09);
+  border-left: 4px solid var(--event-color);
+  border-radius: 18px;
+  background:
+    radial-gradient(circle at 100% 0%, rgba(239, 86, 84, 0.1), transparent 36%),
+    var(--apple-surface);
+  box-shadow: 0 8px 24px rgba(74, 2, 20, 0.06);
+}
+
+.home-mobile-timeline-year {
+  color: var(--event-color);
+  font-size: 19px;
+  font-weight: 800;
+}
+
+#app .home-mobile-timeline-card h3 {
+  margin: 7px 0;
+  color: var(--apple-ink);
+  font-size: 15px;
+}
+
+.home-mobile-timeline-card p {
+  color: var(--apple-secondary);
+  font-size: 10px;
+  line-height: 1.65;
+}
+
+@media (max-width: 1100px) and (min-width: 769px) {
+  .pc-timeline {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+:root[data-theme="dark"] .home-explore-card {
+  border-color: rgba(255, 255, 255, 0.075);
+  background:
+    radial-gradient(circle at 100% 0%, rgba(239, 86, 84, 0.1), transparent 34%),
+    var(--apple-surface);
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.25);
+}
+
+:root[data-theme="dark"] .home-explore-card.is-history {
+  background:
+    radial-gradient(circle at 92% 4%, rgba(255, 255, 255, 0.1), transparent 31%),
+    linear-gradient(145deg, #660016, #3a020e 58%, #1c0107 100%);
+}
+
+:root[data-theme="dark"] .home-explore-icon,
+:root[data-theme="dark"] .home-explore-arrow,
+:root[data-theme="dark"] .home-explore-tags span {
+  border-color: rgba(255, 255, 255, 0.075);
+  background: rgba(255, 255, 255, 0.04);
+}
+
+@media (max-width: 768px) {
+  .home-explore-section {
+    padding-top: 0;
+  }
+
+  .pc-fact-icon {
+    width: 42px;
+    height: 42px;
+    margin-bottom: 12px;
+  }
+}
+
+/* ==========================================================
+   People and places use the same archive-card language
+   ========================================================== */
+
+.pc-content-card-grid {
+  display: grid;
+  gap: 14px;
+}
+
+.pc-people-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.pc-location-grid {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.pc-content-card {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  padding: 18px;
+  overflow: hidden;
+  color: var(--apple-ink);
+  text-decoration: none;
+  flex-direction: column;
+  border: 1px solid var(--apple-separator);
+  border-left: 4px solid var(--accent-color);
+  border-radius: 17px;
+  background:
+    radial-gradient(circle at 100% 0%, rgba(239, 86, 84, 0.075), transparent 35%),
+    var(--apple-surface);
+  box-shadow: var(--ui-card-shadow, 0 10px 28px rgba(74, 2, 20, 0.06));
+  transition:
+    transform 0.24s cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 0.24s ease,
+    box-shadow 0.24s ease;
+}
+
+.pc-content-card:hover {
+  transform: translateY(-3px);
+  border-color: rgba(129, 2, 31, 0.17);
+  box-shadow: 0 16px 38px rgba(74, 2, 20, 0.09);
+}
+
+.pc-content-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.pc-content-accent {
+  color: var(--accent-color);
+  font-size: 18px;
+  font-weight: 800;
+  line-height: 1.2;
+}
+
+.pc-content-en {
+  overflow: hidden;
+  color: var(--apple-tertiary);
+  font-size: 8px;
+  font-style: italic;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+#app .pc-content-card h3 {
+  margin: 9px 0 6px;
+  color: var(--apple-ink);
+  font-size: 17px;
+  line-height: 1.35;
+}
+
+.pc-content-role,
+.pc-content-location {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin: 0 0 9px;
+  color: var(--apple-red-deep);
+  font-size: 10px;
+  font-weight: 650;
+  line-height: 1.45;
+}
+
+.pc-content-desc {
+  display: -webkit-box;
+  margin: 0;
+  overflow: hidden;
+  color: var(--apple-secondary);
+  font-size: 11px;
+  line-height: 1.65;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+}
+
+.pc-content-location-card .pc-content-desc {
+  -webkit-line-clamp: 3;
+}
+
+.pc-content-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: auto;
+  padding-top: 12px;
+}
+
+.pc-content-tags span,
+.pc-content-checked {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 7px;
+  color: var(--apple-secondary);
+  font-size: 8px;
+  font-weight: 600;
+  border: 1px solid rgba(129, 2, 31, 0.065);
+  border-radius: 6px;
+  background: rgba(129, 2, 31, 0.045);
+}
+
+.pc-content-checked {
+  color: #287b3a;
+  background: rgba(52, 199, 89, 0.1);
+}
+
+.pc-content-more {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: fit-content;
+  margin: 18px auto 0;
+  padding: 9px 14px;
+  color: var(--apple-red-deep);
+  font-size: 10px;
+  font-weight: 750;
+  text-decoration: none;
+  border: 1px solid rgba(129, 2, 31, 0.09);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.58);
+}
+
+.home-mobile-archive-scroll {
+  display: flex;
+  gap: 11px;
+  width: max-content;
+  padding: 3px calc((100vw - 86vw) / 2) 14px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  scroll-snap-type: x mandatory;
+}
+
+.home-mobile-archive-scroll::-webkit-scrollbar {
+  display: none;
+}
+
+.home-mobile-archive-card {
+  display: flex;
+  width: 76vw;
+  max-width: 330px;
+  min-height: 245px;
+  padding: 18px;
+  overflow: hidden;
+  color: var(--apple-ink);
+  text-decoration: none;
+  flex-direction: column;
+  scroll-snap-align: center;
+  border: 1px solid var(--apple-separator);
+  border-left: 4px solid var(--accent-color);
+  border-radius: 18px;
+  background:
+    radial-gradient(circle at 100% 0%, rgba(239, 86, 84, 0.09), transparent 35%),
+    var(--apple-surface);
+  box-shadow: 0 8px 24px rgba(74, 2, 20, 0.06);
+}
+
+.home-mobile-archive-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  color: var(--accent-color);
+  font-size: 17px;
+  font-weight: 800;
+}
+
+.home-mobile-archive-top small {
+  color: var(--apple-tertiary);
+  font-size: 8px;
+  font-style: italic;
+  font-weight: 500;
+}
+
+#app .home-mobile-archive-card h3 {
+  margin: 8px 0 6px;
+  color: var(--apple-ink);
+  font-size: 16px;
+  line-height: 1.35;
+}
+
+.home-mobile-archive-role {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin: 0 0 8px;
+  color: var(--apple-red-deep);
+  font-size: 9px;
+  font-weight: 650;
+}
+
+.home-mobile-archive-desc {
+  display: -webkit-box;
+  margin: 0;
+  overflow: hidden;
+  color: var(--apple-secondary);
+  font-size: 10px;
+  line-height: 1.65;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 5;
+}
+
+.home-mobile-archive-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: auto;
+  padding-top: 12px;
+}
+
+.home-mobile-archive-tags span {
+  padding: 4px 7px;
+  color: var(--apple-secondary);
+  font-size: 8px;
+  border: 1px solid rgba(129, 2, 31, 0.065);
+  border-radius: 6px;
+  background: rgba(129, 2, 31, 0.045);
+}
+
+@media (max-width: 1100px) and (min-width: 769px) {
+  .pc-people-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .pc-location-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+:root[data-theme="dark"] .pc-content-more {
+  border-color: rgba(255, 255, 255, 0.075);
+  background: rgba(255, 255, 255, 0.045);
 }
 </style>

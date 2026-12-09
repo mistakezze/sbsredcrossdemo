@@ -1,0 +1,489 @@
+/* =========================================================
+   Unified experience layer
+   Shared headers, surfaces, controls and form materials.
+   ========================================================= */
+
+:root {
+  --ui-header-radius: 28px;
+  --ui-card-radius: 20px;
+  --ui-control-radius: 12px;
+  --ui-header-border: rgba(129, 2, 31, 0.1);
+  --ui-card-border: rgba(129, 2, 31, 0.095);
+  --ui-card-shadow:
+    0 1px 2px rgba(74, 2, 20, 0.03),
+    0 12px 32px rgba(74, 2, 20, 0.065);
+  --ui-header-shadow:
+    0 1px 2px rgba(74, 2, 20, 0.035),
+    0 18px 46px rgba(74, 2, 20, 0.085);
+}
+
+/* Align the first content row of every main page. */
+#app .map-page,
+#app .act-page,
+#app .routes-page,
+#app .checkins,
+#app .places-page,
+#app .museum-page {
+  padding-top: 8px;
+}
+
+/* Shared page-header geometry and material. */
+#app .pc-map-header,
+#app .pc-act-header,
+#app .pc-places-header,
+#app .routes-page .pc-page-header,
+#app .checkins .pc-page-header {
+  display: flex;
+  align-items: center;
+  gap: 30px;
+  min-height: 210px;
+  padding: 30px 34px;
+  overflow: hidden;
+  text-align: left;
+  border: 1px solid var(--ui-header-border);
+  border-radius: var(--ui-header-radius);
+  background:
+    radial-gradient(circle at 94% 2%, rgba(239, 86, 84, 0.22), transparent 36%),
+    radial-gradient(circle at 8% 112%, rgba(129, 2, 31, 0.07), transparent 34%),
+    linear-gradient(135deg, rgba(255, 251, 246, 0.98), rgba(251, 232, 221, 0.93));
+  box-shadow: var(--ui-header-shadow);
+}
+
+#app .pc-map-header > .pc-header-text,
+#app .pc-act-header > .pc-header-text,
+#app .pc-places-header > .pc-header-text,
+#app .routes-page .pc-page-header > *,
+#app .checkins .pc-page-header > * {
+  position: relative;
+  z-index: 1;
+}
+
+#app .pc-map-header .pc-header-title,
+#app .pc-act-header .pc-header-title,
+#app .pc-places-header .pc-header-title,
+#app .pc-page-header .pc-page-title {
+  margin-bottom: 10px;
+  color: var(--apple-ink);
+  font-size: clamp(34px, 3.25vw, 44px);
+  font-weight: 750;
+  line-height: 1.13;
+  letter-spacing: -0.04em;
+}
+
+#app .pc-map-header .pc-header-desc,
+#app .pc-act-header .pc-header-desc,
+#app .pc-places-header .pc-header-desc,
+#app .pc-page-header .pc-page-subtitle,
+#app .pc-page-header .pc-page-desc {
+  max-width: 680px;
+  color: var(--apple-secondary);
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+/* Routes now follows the same left-aligned header rhythm as other pages. */
+#app .routes-page .pc-page-header {
+  align-items: flex-start;
+  justify-content: center;
+  padding-right: 34%;
+  flex-direction: column;
+}
+
+#app .routes-page .pc-page-header::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  right: 8%;
+  width: 150px;
+  height: 150px;
+  opacity: 0.9;
+  border: 1px solid rgba(129, 2, 31, 0.1);
+  border-radius: 50%;
+  background: linear-gradient(135deg, rgba(239, 86, 84, 0.08), rgba(239, 86, 84, 0.015));
+  box-shadow:
+    0 0 0 28px rgba(239, 86, 84, 0.025),
+    0 0 0 62px rgba(129, 2, 31, 0.018);
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+#app .routes-page .pc-page-badge {
+  margin-inline: 0;
+}
+
+#app .pc-header-badge,
+#app .pc-page-badge,
+#app .pc-page-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  width: fit-content;
+  padding: 7px 12px;
+  color: var(--apple-red-deep);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.075em;
+  border: 1px solid rgba(129, 2, 31, 0.075);
+  border-radius: 999px;
+  background: rgba(255, 250, 244, 0.72);
+  box-shadow: 0 4px 12px rgba(74, 2, 20, 0.045);
+}
+
+/* Metric blocks use one surface treatment. */
+#app .pc-stat-card,
+#app .pc-stat,
+#app .pc-journey-summary {
+  min-width: 88px;
+  padding: 13px 15px;
+  border: 1px solid rgba(129, 2, 31, 0.075);
+  border-radius: 16px;
+  background: rgba(255, 252, 247, 0.76);
+  box-shadow:
+    0 1px 1px rgba(255, 255, 255, 0.72) inset,
+    0 6px 18px rgba(74, 2, 20, 0.045);
+}
+
+#app .pc-stat-card,
+#app .pc-stat {
+  text-align: center;
+}
+
+/* Segmented controls and filters share one compact control language. */
+#app .routes-page .pc-tabs-wrap {
+  display: flex;
+  justify-content: flex-start;
+  margin: 22px 0 16px;
+}
+
+#app .routes-page .pc-tabs {
+  width: auto;
+}
+
+#app .pc-tabs,
+#app .mobile-tabs,
+#app .places-filters,
+#app .admin-review-filters,
+#app .admin-rating-filters {
+  border: 1px solid var(--ui-card-border);
+  border-radius: 15px;
+  background: rgba(129, 2, 31, 0.045);
+  box-shadow: none;
+}
+
+#app .filter-chip,
+#app .filter-btn,
+#app .action-btn,
+#app .pc-tab-btn,
+#app .mobile-tab-btn,
+#app .admin-filter-btn {
+  min-height: 34px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+/* All content modules share the same card material. */
+#app .reco-section,
+#app .activity-review-strip,
+#app .activity-filter-panel {
+  border: 1px solid var(--ui-card-border);
+  border-radius: var(--ui-card-radius);
+  background:
+    radial-gradient(circle at 96% 0%, rgba(239, 86, 84, 0.1), transparent 26%),
+    var(--apple-surface);
+  box-shadow: var(--ui-card-shadow);
+}
+
+#app .reco-card,
+#app .act-card,
+#app .pc-loc-card,
+#app .place-card,
+#app .pc-timeline-card,
+#app .pc-fact-card,
+#app .pc-figure-card,
+#app .pc-location-card,
+#app .admin-card {
+  border-color: var(--ui-card-border);
+  border-radius: var(--ui-card-radius);
+  box-shadow: var(--ui-card-shadow);
+}
+
+#app .reco-card:hover,
+#app .act-card:hover,
+#app .pc-loc-card:hover,
+#app .place-card:hover,
+#app .admin-card:hover {
+  transform: translateY(-2px);
+  border-color: rgba(129, 2, 31, 0.16);
+  box-shadow:
+    0 2px 5px rgba(74, 2, 20, 0.035),
+    0 18px 42px rgba(74, 2, 20, 0.085);
+}
+
+/* Primary actions are consistently burgundy; selection controls remain coral. */
+#app .btn-primary,
+#app .mobile-btn-primary,
+#app .pc-btn-publish,
+#app .m-btn-publish,
+#app .pc-btn-upload,
+#app .m-btn-upload,
+#app .pc-empty-btn,
+#app .m-empty-btn,
+#app .review-submit,
+#app .btn-enroll,
+#app .btn-checkin,
+#app .loc-btn-checkin,
+#app .btn-submit,
+#app .btn-confirm:not(.reject),
+#app .nf-btn,
+#app .note-btn.save,
+#app .m-note-btn.save,
+#app .pc-btn-ask-submit,
+#app .mobile-btn-ask-submit {
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: var(--ui-control-radius);
+  background: linear-gradient(135deg, #98102c 0%, #700019 58%, #4d0011 100%);
+  color: #fff8f1;
+  box-shadow:
+    0 1px 1px rgba(255, 255, 255, 0.12) inset,
+    0 8px 20px rgba(93, 0, 23, 0.2);
+}
+
+#app .btn-primary:hover,
+#app .mobile-btn-primary:hover,
+#app .pc-btn-publish:hover,
+#app .m-btn-publish:hover,
+#app .pc-btn-upload:hover,
+#app .m-btn-upload:hover,
+#app .pc-empty-btn:hover,
+#app .m-empty-btn:hover,
+#app .review-submit:hover,
+#app .btn-enroll:hover,
+#app .btn-checkin:hover,
+#app .loc-btn-checkin:hover,
+#app .btn-submit:hover,
+#app .btn-confirm:not(.reject):hover,
+#app .nf-btn:hover,
+#app .note-btn.save:hover,
+#app .m-note-btn.save:hover,
+#app .pc-btn-ask-submit:hover,
+#app .mobile-btn-ask-submit:hover {
+  background: linear-gradient(135deg, #ad1434 0%, #82001e 58%, #5b0014 100%);
+  box-shadow:
+    0 1px 1px rgba(255, 255, 255, 0.14) inset,
+    0 12px 26px rgba(93, 0, 23, 0.25);
+}
+
+#app .btn-secondary,
+#app .mobile-btn-secondary,
+#app .btn-cancel,
+#app .btn-ghost,
+#app .pc-empty-secondary,
+#app .loc-btn-nav,
+#app .loc-btn-more {
+  border: 1px solid var(--ui-card-border);
+  border-radius: var(--ui-control-radius);
+  background: var(--apple-surface-solid);
+  color: var(--apple-ink);
+  box-shadow: 0 1px 2px rgba(74, 2, 20, 0.035);
+}
+
+/* Forms and supporting chips share the same tokens. */
+#app .field-input,
+#app .field-textarea,
+#app .review-textarea,
+#app .note-input,
+#app .m-note-input {
+  border: 1px solid var(--ui-card-border);
+  border-radius: var(--ui-control-radius);
+  background: rgba(255, 252, 247, 0.72);
+  box-shadow: 0 1px 1px rgba(255, 255, 255, 0.65) inset;
+}
+
+#app .reco-reason,
+#app .reco-score,
+#app .reco-type,
+#app .act-type,
+#app .place-status,
+#app .place-era,
+#app .place-category,
+#app .pc-loc-tag,
+#app .mobile-loc-tag,
+#app .highlight-tag,
+#app .pl-highlight,
+#app .detail-highlight {
+  border-radius: 8px;
+}
+
+/* Mobile page headers follow the same radius, spacing and typography. */
+#app .m-map-header,
+#app .m-act-header,
+#app .m-places-header,
+#app .mobile-page-header,
+#app .m-page-header {
+  padding: 20px;
+  border: 1px solid var(--ui-header-border);
+  border-radius: 23px;
+  background:
+    radial-gradient(circle at 94% 0%, rgba(239, 86, 84, 0.2), transparent 36%),
+    linear-gradient(145deg, rgba(255, 251, 246, 0.98), rgba(251, 232, 221, 0.93));
+  box-shadow: var(--ui-card-shadow);
+}
+
+#app .m-header-title,
+#app .mobile-page-title,
+#app .m-page-header .m-page-title {
+  font-size: clamp(25px, 7vw, 31px);
+  font-weight: 750;
+  line-height: 1.16;
+  letter-spacing: -0.04em;
+}
+
+#app .m-page-header {
+  border-radius: 23px;
+}
+
+#app .m-page-header .m-page-title {
+  color: var(--apple-ink);
+  -webkit-text-fill-color: currentColor;
+}
+
+#app .m-page-header .m-page-desc {
+  color: var(--apple-secondary);
+}
+
+#app .m-page-header .m-page-tag {
+  color: var(--apple-red-deep);
+}
+
+#app .m-page-header .m-hero-meta {
+  color: var(--apple-secondary);
+  border-top-color: var(--ui-header-border);
+}
+
+#app .m-page-header .m-hero-meta strong {
+  color: var(--apple-red-deep);
+}
+
+#app .m-page-header .m-hero-meta i {
+  background: var(--ui-header-border);
+}
+
+/* Dark mode keeps the same hierarchy and component geometry. */
+:root[data-theme="dark"] {
+  --ui-header-border: rgba(255, 255, 255, 0.075);
+  --ui-card-border: rgba(255, 255, 255, 0.075);
+}
+
+:root[data-theme="dark"] #app .pc-map-header,
+:root[data-theme="dark"] #app .pc-act-header,
+:root[data-theme="dark"] #app .pc-places-header,
+:root[data-theme="dark"] #app .routes-page .pc-page-header,
+:root[data-theme="dark"] #app .checkins .pc-page-header,
+:root[data-theme="dark"] #app .m-map-header,
+:root[data-theme="dark"] #app .m-act-header,
+:root[data-theme="dark"] #app .m-places-header,
+:root[data-theme="dark"] #app .mobile-page-header,
+:root[data-theme="dark"] #app .m-page-header {
+  border-color: var(--ui-header-border);
+  background:
+    radial-gradient(circle at 94% 0%, rgba(239, 86, 84, 0.18), transparent 36%),
+    linear-gradient(145deg, rgba(35, 24, 28, 0.98), rgba(17, 14, 16, 0.98));
+  box-shadow:
+    0 1px 1px rgba(255, 255, 255, 0.035) inset,
+    0 18px 46px rgba(0, 0, 0, 0.3);
+}
+
+:root[data-theme="dark"] #app .pc-header-badge,
+:root[data-theme="dark"] #app .pc-page-badge,
+:root[data-theme="dark"] #app .pc-page-tag {
+  border-color: rgba(255, 255, 255, 0.08);
+  background: rgba(239, 86, 84, 0.09);
+  color: #ffaaa7;
+}
+
+:root[data-theme="dark"] #app .pc-stat-card,
+:root[data-theme="dark"] #app .pc-stat,
+:root[data-theme="dark"] #app .pc-journey-summary {
+  border-color: rgba(255, 255, 255, 0.07);
+  background: rgba(255, 255, 255, 0.045);
+  box-shadow: 0 1px 1px rgba(255, 255, 255, 0.025) inset;
+}
+
+:root[data-theme="dark"] #app .m-page-header .m-page-title {
+  color: var(--apple-ink);
+  -webkit-text-fill-color: currentColor;
+}
+
+:root[data-theme="dark"] #app .m-page-header .m-page-desc {
+  color: var(--apple-secondary);
+}
+
+:root[data-theme="dark"] #app .m-page-header .m-page-tag {
+  color: #ffaaa7;
+}
+
+:root[data-theme="dark"] #app .m-page-header .m-hero-meta {
+  color: var(--apple-secondary);
+}
+
+:root[data-theme="dark"] #app .m-page-header .m-hero-meta strong {
+  color: #ffaaa7;
+}
+
+:root[data-theme="dark"] #app .pc-tabs,
+:root[data-theme="dark"] #app .mobile-tabs,
+:root[data-theme="dark"] #app .places-filters,
+:root[data-theme="dark"] #app .admin-review-filters,
+:root[data-theme="dark"] #app .admin-rating-filters {
+  border-color: rgba(255, 255, 255, 0.07);
+  background: rgba(255, 255, 255, 0.035);
+}
+
+:root[data-theme="dark"] #app .reco-section,
+:root[data-theme="dark"] #app .activity-review-strip,
+:root[data-theme="dark"] #app .activity-filter-panel {
+  border-color: var(--ui-card-border);
+  background:
+    radial-gradient(circle at 96% 0%, rgba(239, 86, 84, 0.09), transparent 26%),
+    var(--apple-surface);
+}
+
+:root[data-theme="dark"] #app .field-input,
+:root[data-theme="dark"] #app .field-textarea,
+:root[data-theme="dark"] #app .review-textarea,
+:root[data-theme="dark"] #app .note-input,
+:root[data-theme="dark"] #app .m-note-input {
+  border-color: rgba(255, 255, 255, 0.075);
+  background: rgba(255, 255, 255, 0.04);
+}
+
+@media (max-width: 900px) {
+  #app .routes-page .pc-page-header {
+    padding-right: 30%;
+  }
+}
+
+@media (max-width: 768px) {
+  #app .pc-map-header,
+  #app .pc-act-header,
+  #app .pc-places-header,
+  #app .routes-page .pc-page-header,
+  #app .checkins .pc-page-header {
+    min-height: 0;
+    padding: 20px;
+  }
+
+  #app .pc-map-header .pc-header-title,
+  #app .pc-act-header .pc-header-title,
+  #app .pc-places-header .pc-header-title,
+  #app .pc-page-header .pc-page-title {
+    font-size: clamp(25px, 7vw, 31px);
+  }
+
+  #app .routes-page .pc-page-header::after {
+    right: -42px;
+    width: 120px;
+    height: 120px;
+  }
+}

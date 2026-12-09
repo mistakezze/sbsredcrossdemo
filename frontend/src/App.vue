@@ -18,6 +18,9 @@
             <router-link to="/" class="pc-nav-item" :class="{ active: $route.path === '/' }">
               <AppIcon name="home" size="16" /> 首页
             </router-link>
+            <router-link to="/museum" class="pc-nav-item" :class="{ active: $route.path === '/museum' }">
+              <AppIcon name="book" size="16" /> 历史馆
+            </router-link>
             <router-link to="/map" class="pc-nav-item" :class="{ active: $route.path === '/map' }">
               <AppIcon name="map" size="16" /> 地图
             </router-link>
@@ -155,6 +158,10 @@
           <path d="M3.5 11.5 12 4l8.5 7.5M5.5 10.5V20h13v-9.5M9.5 20v-5h5v5" />
         </svg>
         <span class="mobile-tabbar-label">首页</span>
+      </router-link>
+      <router-link to="/museum" class="mobile-tabbar-item" :class="{ active: $route.path === '/museum' }">
+        <AppIcon name="book" size="21" class="mobile-tabbar-icon" />
+        <span class="mobile-tabbar-label">历史馆</span>
       </router-link>
       <router-link to="/map" class="mobile-tabbar-item" :class="{ active: $route.path === '/map' }">
         <svg class="mobile-tabbar-icon" viewBox="0 0 24 24" aria-hidden="true">
