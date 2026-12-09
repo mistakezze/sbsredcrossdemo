@@ -50,6 +50,23 @@ export const wgs84ToGcj02 = (lat, lng) => {
 }
 
 /**
+ * 把高德等 GCJ-02 坐标反算为 WGS84。
+ * 通过多次逼近消除公开转换公式没有解析逆函数的问题。
+ */
+export const gcj02ToWgs84 = (lat, lng) => {
+  if (outOfChina(lat, lng)) return { lat, lng }
+
+  let wgsLat = lat
+  let wgsLng = lng
+  for (let index = 0; index < 6; index++) {
+    const converted = wgs84ToGcj02(wgsLat, wgsLng)
+    wgsLat -= converted.lat - lat
+    wgsLng -= converted.lng - lng
+  }
+  return { lat: wgsLat, lng: wgsLng }
+}
+
+/**
  * 两点间球面距离（公里），入参为 WGS84 坐标
  */
 export const haversineKm = (lat1, lng1, lat2, lng2) => {

@@ -7,8 +7,8 @@
       <!-- 页面头部 -->
       <div class="pc-page-header">
         <div class="pc-page-badge">路线推荐</div>
-        <h1 class="pc-page-title">{{ routeMeta.title }}</h1>
-        <p class="pc-page-subtitle">{{ routeMeta.summary }}</p>
+        <h1 class="pc-page-title">上海红十字文化路线</h1>
+        <p class="pc-page-subtitle">从固定主题路线到 AI 智能规划，选择适合您的时间与兴趣的参观方式。</p>
       </div>
 
       <!-- Tab 切换 -->
@@ -35,71 +35,66 @@
 
       <!-- Tab 1：固定路线推荐 -->
       <div v-if="currentTab === 'fixed'" class="pc-tab-content">
-        <div class="pc-locations-list">
-          <div
-            v-for="(loc, index) in sortedLocations"
-            :key="loc.id"
-            class="pc-loc-card"
-            :class="{ 'pc-loc-checked': hasCheckedIn(loc.id) }"
-            @click="openModal(loc)"
-          >
-            <div class="pc-loc-number">{{ index + 1 }}</div>
-            <div class="pc-loc-icon">
-              <div class="pc-cross-outer">
-                <div class="pc-cross-h"></div>
-                <div class="pc-cross-v"></div>
-              </div>
-            </div>
-            <div class="pc-loc-info">
-              <h3 class="pc-loc-name">{{ loc.name }}</h3>
-              <div class="pc-loc-meta">
-                {{ loc.location }} · {{ loc.category }}
-                <span v-if="getAvgRating(loc.id)" class="pc-loc-rating">
-                  <AppIcon name="starFill" size="11" /> {{ getAvgRating(loc.id) }}
-                </span>
-              </div>
-              <p class="pc-loc-desc">{{ loc.description }}</p>
-              <div class="pc-loc-tags">
-                <span v-for="tag in loc.highlights" :key="tag" class="pc-loc-tag">{{ tag }}</span>
-              </div>
-            </div>
-            <div class="pc-loc-status">
-              <span v-if="hasCheckedIn(loc.id)" class="pc-status-done">
-                <AppIcon name="check" size="14" /> 已打卡
+        <article class="route-package">
+          <header class="route-package-head">
+            <div class="route-package-heading">
+              <span class="route-package-label">
+                <AppIcon name="route" size="14" />
+                {{ routeMeta.label }}
               </span>
-              <span v-else class="pc-status-todo">
-                点击打卡 <AppIcon name="arrowRight" size="13" />
-              </span>
+              <h2>{{ routeMeta.title }}</h2>
+              <p>{{ routeMeta.summary }}</p>
             </div>
-          </div>
-        </div>
+            <div class="route-package-metrics">
+              <span><AppIcon name="clock" size="14" /> {{ routeMeta.duration }}</span>
+              <span><AppIcon name="route" size="14" /> {{ routeMeta.transport }}</span>
+              <span><AppIcon name="pin" size="14" /> {{ sortedLocations.length }} 站</span>
+            </div>
+          </header>
 
-        <!-- 路线说明 -->
-        <div class="pc-route-info">
-          <div class="pc-info-title"><AppIcon name="clipboard" size="18" /> {{ routeMeta.title }} · 推荐顺序</div>
-          <p class="pc-route-document-note">
-            {{ routeMeta.duration }} · {{ routeMeta.transport }} · 共 {{ sortedLocations.length }} 站
-          </p>
-          <div class="pc-info-steps">
-            <div
+          <RouteGisMap
+            :stops="sortedLocations"
+            :geometry="routeMeta.geometry"
+            :legs="routeMeta.walkingLegs"
+            :distance="routeMeta.walkingDistance"
+            :duration="routeMeta.walkingDuration"
+            @select="openModal"
+          />
+
+          <div class="route-package-stops">
+            <button
               v-for="(loc, index) in sortedLocations"
               :key="loc.id"
-              class="pc-step-item"
-              :class="{ 'pc-step-checked': hasCheckedIn(loc.id) }"
+              type="button"
+              class="route-package-stop"
+              :class="{ 'is-checked': hasCheckedIn(loc.id) }"
               @click="openModal(loc)"
             >
-              <div class="pc-step-number" :style="{ background: hasCheckedIn(loc.id) ? '#4caf50' : '#ef5654' }">{{ index + 1 }}</div>
-              <div class="pc-step-content">
-                <div class="pc-step-name">{{ loc.name }}</div>
-                <div class="pc-step-place">{{ loc.location }} · {{ loc.category }}</div>
-              </div>
-              <div class="pc-step-status">
-                <AppIcon :name="hasCheckedIn(loc.id) ? 'check' : 'chevronRight'" size="14" />
-                {{ hasCheckedIn(loc.id) ? '已打卡' : '点击打卡' }}
-              </div>
-            </div>
+              <span class="route-package-index">{{ index + 1 }}</span>
+              <span class="route-package-copy">
+                <span class="route-package-name-row">
+                  <strong>{{ loc.name }}</strong>
+                  <span class="route-package-category">{{ loc.category }}</span>
+                </span>
+                <span class="route-package-place">
+                  <AppIcon name="pin" size="12" />
+                  {{ loc.location }}
+                  <span v-if="getAvgRating(loc.id)" class="route-package-rating">
+                    <AppIcon name="starFill" size="10" /> {{ getAvgRating(loc.id) }}
+                  </span>
+                </span>
+                <span class="route-package-desc">{{ loc.description }}</span>
+                <span class="route-package-tags">
+                  <span v-for="tag in loc.highlights.slice(0, 3)" :key="tag">{{ tag }}</span>
+                </span>
+              </span>
+              <span class="route-package-status">
+                <span v-if="hasCheckedIn(loc.id)" class="is-done"><AppIcon name="check" size="13" /> 已打卡</span>
+                <span v-else>查看详情 <AppIcon name="chevronRight" size="14" /></span>
+              </span>
+            </button>
           </div>
-        </div>
+        </article>
       </div>
 
       <!-- Tab 2：AI 智能推荐 -->
@@ -365,8 +360,8 @@
       <!-- 页面头部（紧凑） -->
       <div class="mobile-page-header">
         <div class="mobile-page-badge">路线推荐</div>
-        <h1 class="mobile-page-title">{{ routeMeta.title }}</h1>
-        <p class="mobile-page-subtitle">从1904年运动起源到今天的上海市红十字会，按文献线索探索城市历史。</p>
+        <h1 class="mobile-page-title">上海红十字文化路线</h1>
+        <p class="mobile-page-subtitle">选择固定主题路线或 AI 智能规划，开始城市历史探索。</p>
       </div>
 
       <!-- Tab 切换（全宽度按钮样式） -->
@@ -391,58 +386,62 @@
 
       <!-- Tab 1：固定路线推荐（移动端单列紧凑卡片） -->
       <div v-if="currentTab === 'fixed'" class="mobile-tab-content">
-        <div class="mobile-locations-list">
-          <div
-            v-for="(loc, index) in sortedLocations"
-            :key="loc.id"
-            class="mobile-loc-card"
-            :class="{ 'mobile-loc-checked': hasCheckedIn(loc.id) }"
-            @click="openModal(loc)"
-          >
-            <div class="mobile-loc-number">{{ index + 1 }}</div>
-            <div class="mobile-loc-info">
-              <h3 class="mobile-loc-name">{{ loc.name }}</h3>
-              <div class="mobile-loc-meta">
-                {{ loc.location }}
-                <span v-if="getAvgRating(loc.id)" class="mobile-loc-rating">
-                  <AppIcon name="starFill" size="10" /> {{ getAvgRating(loc.id) }}
-                </span>
-              </div>
-              <p class="mobile-loc-desc">{{ loc.description }}</p>
-              <div v-if="loc.highlights && loc.highlights.length > 0" class="mobile-loc-tags">
-                <span v-for="tag in loc.highlights.slice(0, 2)" :key="tag" class="mobile-loc-tag">{{ tag }}</span>
-              </div>
+        <article class="route-package is-mobile">
+          <header class="route-package-head">
+            <div class="route-package-heading">
+              <span class="route-package-label">
+                <AppIcon name="route" size="13" />
+                {{ routeMeta.label }}
+              </span>
+              <h2>{{ routeMeta.title }}</h2>
+              <p>{{ routeMeta.summary }}</p>
             </div>
-            <div class="mobile-loc-status">
-              <span v-if="hasCheckedIn(loc.id)" class="mobile-status-done"><AppIcon name="check" size="13" /></span>
-              <span v-else class="mobile-status-todo"><AppIcon name="chevronRight" size="14" /></span>
+            <div class="route-package-metrics">
+              <span><AppIcon name="clock" size="12" /> {{ routeMeta.duration }}</span>
+              <span><AppIcon name="pin" size="12" /> {{ sortedLocations.length }} 站</span>
             </div>
-          </div>
-        </div>
+          </header>
 
-        <!-- 路线说明（简化为列表样式） -->
-        <div class="mobile-route-info">
-          <div class="mobile-info-title"><AppIcon name="clipboard" size="15" /> {{ routeMeta.title }}</div>
-          <p class="mobile-route-document-note">{{ routeMeta.duration }} · {{ routeMeta.transport }} · {{ sortedLocations.length }} 站</p>
-          <div class="mobile-info-steps">
-            <div
+          <RouteGisMap
+            :stops="sortedLocations"
+            :geometry="routeMeta.geometry"
+            :legs="routeMeta.walkingLegs"
+            :distance="routeMeta.walkingDistance"
+            :duration="routeMeta.walkingDuration"
+            @select="openModal"
+          />
+
+          <div class="route-package-stops">
+            <button
               v-for="(loc, index) in sortedLocations"
               :key="loc.id"
-              class="mobile-step-item"
-              :class="{ 'mobile-step-checked': hasCheckedIn(loc.id) }"
+              type="button"
+              class="route-package-stop"
+              :class="{ 'is-checked': hasCheckedIn(loc.id) }"
               @click="openModal(loc)"
             >
-              <div class="mobile-step-number" :style="{ background: hasCheckedIn(loc.id) ? '#4caf50' : '#ef5654' }">{{ index + 1 }}</div>
-              <div class="mobile-step-content">
-                <div class="mobile-step-name">{{ loc.name }}</div>
-                <div class="mobile-step-place">{{ loc.location }}</div>
-              </div>
-              <div class="mobile-step-status">
-                <AppIcon :name="hasCheckedIn(loc.id) ? 'check' : 'chevronRight'" size="15" />
-              </div>
-            </div>
+              <span class="route-package-index">{{ index + 1 }}</span>
+              <span class="route-package-copy">
+                <span class="route-package-name-row">
+                  <strong>{{ loc.name }}</strong>
+                  <span class="route-package-category">{{ loc.category }}</span>
+                </span>
+                <span class="route-package-place">
+                  <AppIcon name="pin" size="11" />
+                  {{ loc.location }}
+                </span>
+                <span class="route-package-desc">{{ loc.description }}</span>
+                <span class="route-package-tags">
+                  <span v-for="tag in loc.highlights.slice(0, 2)" :key="tag">{{ tag }}</span>
+                </span>
+              </span>
+              <span class="route-package-status">
+                <span v-if="hasCheckedIn(loc.id)" class="is-done"><AppIcon name="check" size="12" /></span>
+                <span v-else><AppIcon name="chevronRight" size="14" /></span>
+              </span>
+            </button>
           </div>
-        </div>
+        </article>
       </div>
 
       <!-- Tab 2：AI 智能推荐（移动端紧凑） -->
@@ -813,6 +812,7 @@ import { useViewport } from '../composables/useViewport'
 import { useUserStore, ROLES } from '../stores/userStore'
 import { useReviewStore, formatReviewTime } from '../stores/reviewStore'
 import StarRating from '../components/StarRating.vue'
+import RouteGisMap from '../components/RouteGisMap.vue'
 
 const { isMobile } = useViewport()
 const route = useRoute()
@@ -5097,5 +5097,324 @@ const clearAnswer = () => {
   .route-loading-glow {
     animation: none;
   }
+}
+
+/* Fixed route package */
+.route-package {
+  position: relative;
+  margin-top: 20px;
+  padding: 30px;
+  overflow: hidden;
+  border: 1px solid var(--apple-separator);
+  border-radius: 28px;
+  background:
+    radial-gradient(circle at 96% 0%, rgba(239, 86, 84, 0.12), transparent 31%),
+    var(--apple-surface);
+  box-shadow: var(--apple-shadow);
+}
+
+.route-package-head {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 28px;
+  padding-bottom: 24px;
+  border-bottom: 1px solid var(--apple-separator);
+}
+
+.route-package-heading {
+  min-width: 0;
+}
+
+.route-package-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 11px;
+  color: var(--palette-burgundy);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  border: 1px solid rgba(129, 2, 31, 0.08);
+  border-radius: 999px;
+  background: rgba(239, 86, 84, 0.08);
+}
+
+#app .route-package-heading h2 {
+  margin: 14px 0 9px;
+  color: var(--apple-ink);
+  font-size: clamp(28px, 3vw, 38px);
+  letter-spacing: -0.04em;
+}
+
+.route-package-heading > p {
+  max-width: 760px;
+  color: var(--apple-secondary);
+  font-size: 14px;
+  line-height: 1.7;
+}
+
+.route-package-metrics {
+  display: flex;
+  gap: 7px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.route-package-metrics span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 8px 10px;
+  color: var(--apple-secondary);
+  font-size: 11px;
+  font-weight: 650;
+  white-space: nowrap;
+  border: 1px solid rgba(129, 2, 31, 0.07);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.52);
+}
+
+.route-package-stops {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  gap: 8px;
+  margin-top: 20px;
+}
+
+.route-package-stop {
+  appearance: none;
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 17px;
+  width: 100%;
+  padding: 18px;
+  color: var(--apple-ink);
+  text-align: left;
+  border: 1px solid rgba(129, 2, 31, 0.075);
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.55);
+  cursor: pointer;
+  transition:
+    transform 0.22s ease,
+    border-color 0.22s ease,
+    background 0.22s ease;
+}
+
+.route-package-stop:hover {
+  transform: translateX(3px);
+  border-color: rgba(129, 2, 31, 0.17);
+  background: rgba(255, 255, 255, 0.82);
+}
+
+.route-package-index {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 42px;
+  height: 42px;
+  color: #fff;
+  font-size: 16px;
+  font-weight: 800;
+  border-radius: 12px;
+  background: linear-gradient(145deg, #ef5654, #81021f);
+  box-shadow: 0 6px 14px rgba(129, 2, 31, 0.18);
+}
+
+.route-package-copy {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+}
+
+.route-package-name-row {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex-wrap: wrap;
+}
+
+.route-package-name-row strong {
+  color: var(--apple-ink);
+  font-size: 17px;
+  line-height: 1.35;
+}
+
+.route-package-category {
+  padding: 4px 7px;
+  color: var(--apple-red-deep);
+  font-size: 10px;
+  font-weight: 700;
+  border-radius: 5px;
+  background: rgba(239, 86, 84, 0.09);
+}
+
+.route-package-place {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 4px;
+  color: var(--apple-secondary);
+  font-size: 11px;
+}
+
+.route-package-rating {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: 5px;
+  color: #b17d00;
+}
+
+.route-package-desc {
+  display: -webkit-box;
+  margin-top: 8px;
+  overflow: hidden;
+  color: var(--apple-secondary);
+  font-size: 12.5px;
+  line-height: 1.65;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.route-package-tags {
+  display: flex;
+  gap: 5px;
+  margin-top: 8px;
+  flex-wrap: wrap;
+}
+
+.route-package-tags > span {
+  padding: 4px 7px;
+  color: var(--apple-secondary);
+  font-size: 9.5px;
+  border: 1px solid rgba(129, 2, 31, 0.06);
+  border-radius: 5px;
+  background: rgba(129, 2, 31, 0.035);
+}
+
+.route-package-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--apple-red-deep);
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.route-package-status .is-done {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: #2e7d32;
+}
+
+.route-package-stop.is-checked {
+  border-color: rgba(52, 199, 89, 0.18);
+  background: rgba(52, 199, 89, 0.055);
+}
+
+@media (max-width: 768px) {
+  .route-package {
+    margin-top: 14px;
+    padding: 17px;
+    border-radius: 22px;
+  }
+
+  .route-package-head {
+    gap: 14px;
+    padding-bottom: 17px;
+    flex-direction: column;
+  }
+
+  #app .route-package-heading h2 {
+    margin-top: 11px;
+    font-size: 24px;
+  }
+
+  .route-package-heading > p {
+    font-size: 12.5px;
+  }
+
+  .route-package-metrics {
+    justify-content: flex-start;
+  }
+
+  .route-package-metrics span {
+    font-size: 10.5px;
+  }
+
+  .route-package-stops {
+    margin-top: 14px;
+  }
+
+  .route-package-stop {
+    grid-template-columns: 34px minmax(0, 1fr);
+    gap: 12px;
+    padding: 15px 13px;
+  }
+
+  .route-package-index {
+    width: 30px;
+    height: 30px;
+    font-size: 12px;
+    border-radius: 9px;
+  }
+
+  .route-package-name-row strong {
+    font-size: 15px;
+  }
+
+  .route-package-category {
+    font-size: 9.5px;
+  }
+
+  .route-package-place {
+    font-size: 10.5px;
+  }
+
+  .route-package-desc {
+    margin-top: 7px;
+    font-size: 12px;
+    line-height: 1.65;
+    -webkit-line-clamp: 3;
+  }
+
+  .route-package-tags > span {
+    font-size: 9px;
+  }
+
+  .route-package-status {
+    font-size: 10.5px;
+  }
+
+  .route-package-status {
+    grid-column: 2;
+    justify-self: start;
+    margin-top: 3px;
+  }
+}
+
+:root[data-theme="dark"] .route-package {
+  border-color: rgba(255, 255, 255, 0.075);
+  background:
+    radial-gradient(circle at 96% 0%, rgba(239, 86, 84, 0.1), transparent 31%),
+    var(--apple-surface);
+}
+
+:root[data-theme="dark"] .route-package-label,
+:root[data-theme="dark"] .route-package-metrics span,
+:root[data-theme="dark"] .route-package-stop {
+  border-color: rgba(255, 255, 255, 0.075);
+  background: rgba(255, 255, 255, 0.04);
+}
+
+:root[data-theme="dark"] .route-package-stop:hover {
+  background: rgba(255, 255, 255, 0.065);
 }
 </style>
