@@ -1,7 +1,7 @@
-import { haversineKm } from './coordTransform'
-import { fitLowRankPreference } from './lowRankModel'
-import { fitUserCF } from './userCF'
-import { buildCollaborativeSignal } from './cfBlend'
+import { haversineKm } from './coordTransform.js'
+import { fitLowRankPreference } from './lowRankModel.js'
+import { fitUserCF } from './userCF.js'
+import { buildCollaborativeSignal } from './cfBlend.js'
 
 /**
  * 地点推荐算法

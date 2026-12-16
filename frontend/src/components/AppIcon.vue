@@ -22,7 +22,7 @@ import { computed } from 'vue'
 const props = defineProps({
   name: { type: String, default: 'circle' },
   size: { type: [String, Number], default: '1em' },
-  strokeWidth: { type: [String, Number], default: 1.8 }
+  strokeWidth: { type: [String, Number], default: 1.75 }
 })
 
 const icons = {

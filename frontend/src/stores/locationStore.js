@@ -1,9 +1,9 @@
 import { ref, computed } from 'vue'
-import { usePlaceSubmitStore } from './locationSubmitStore'
+import { usePlaceSubmitStore } from './locationSubmitStore.js'
 import {
   HERITAGE_LOCATIONS,
   SHANGHAI_RED_CROSS_ROUTE
-} from '../data/heritageLocations'
+} from '../data/heritageLocations.js'
 
 // era: history = 1949年前的历史地点，modern = 1949年后的红十字地点
 export const ERAS = {
@@ -34,9 +34,8 @@ export const useLocationStore = () => {
     ...approvedLocations.value
   ])
 
-  const getLocationById = (id) => {
-    return locations.value.find(location => location.id === Number(id))
-  }
+  const byId = computed(() => new Map(locations.value.map(place => [place.id, place])))
+  const getLocationById = id => byId.value.get(Number(id))
 
   const getLocationsByEra = (era) => {
     if (!era || era === 'all') return locations.value
@@ -45,7 +44,7 @@ export const useLocationStore = () => {
 
   const routeLocations = computed(() =>
     SHANGHAI_RED_CROSS_ROUTE.stopIds
-      .map(id => locations.value.find(location => location.id === id))
+      .map(getLocationById)
       .filter(Boolean)
   )
 

@@ -1,3 +1,4 @@
+import { nextId } from '../utils/records.js'
 import { ref, computed } from 'vue'
 
 const STORAGE_KEY = 'redcross_place_submissions'
@@ -157,7 +158,7 @@ export const usePlaceSubmitStore = () => {
       .sort((a, b) => b.createdAt - a.createdAt)
 
   const submitPlace = (payload, submitter) => {
-    const id = Date.now()
+    const id = nextId(submissionsRef.value)
     const record = {
       id,
       name: payload.name.trim(),

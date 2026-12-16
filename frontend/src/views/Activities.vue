@@ -5,9 +5,8 @@
          ============================== -->
     <header v-if="!isMobile" class="pc-act-header">
       <div class="pc-header-text">
-        <span class="pc-header-badge"><AppIcon name="calendar" size="13" /> 红十字活动</span>
-        <h1 class="pc-header-title">活动发布与推荐</h1>
-        <p class="pc-header-desc">急救培训、志愿服务、公益筹款——按兴趣、口碑、热度与时效，为你排出最值得参加的活动。</p>
+        <h1 class="pc-header-title">红十字活动</h1>
+        <p class="pc-header-desc">查找急救培训、志愿服务和公益筹款活动。</p>
       </div>
       <div class="pc-header-right">
         <div class="pc-header-stats">
@@ -31,9 +30,8 @@
     </header>
 
     <header v-else class="m-act-header">
-      <span class="m-header-badge"><AppIcon name="calendar" size="13" /> 红十字活动</span>
-      <h1 class="m-header-title">活动发布与推荐</h1>
-      <p class="m-header-desc">按兴趣与口碑，为你排序最值得参加的活动</p>
+      <h1 class="m-header-title">红十字活动</h1>
+      <p class="m-header-desc">查找急救培训、志愿服务和公益筹款活动。</p>
       <div class="m-header-stats">
         <div class="m-stat">
           <span class="m-stat-num">{{ statusCount.upcoming }}</span>
@@ -86,19 +84,12 @@
     <!-- ==============================
          算法推荐
          ============================== -->
-    <section class="reco-section" :class="{ 'is-mobile': isMobile }">
+    <section v-if="recommendations.length" class="reco-section" :class="{ 'is-mobile': isMobile }">
       <div class="reco-head">
         <div class="reco-head-left">
-          <span class="reco-title"><AppIcon name="robot" size="15" /> 为你推荐</span>
+          <span class="reco-title"><AppIcon name="compass" size="15" /> 为你推荐</span>
           <span class="reco-badge">{{ currentUser.name }}</span>
-          <span v-if="isColdStart" class="reco-cold-tag">新用户默认推荐</span>
         </div>
-        <span
-          class="reco-formula"
-          :title="isColdStart
-            ? '你还没有报名或评价记录，暂按近期热门与即将开始排序；参与一场活动后会自动切换为协同过滤 + 兴趣的个性化推荐'
-            : '协同过滤：新活动没有评分，因此在活动类型维度上做 UserCF——找在共同类型上评价/报名过的相似访客，按其评分加权预测你对各类活动的偏好；低秩模型则用隐因子重建类型评分矩阵'"
-        >{{ recoFormula }}</span>
       </div>
 
       <div class="reco-list" :class="{ 'is-mobile': isMobile }">
@@ -109,7 +100,7 @@
           @click="openDetail(item.activity)"
         >
           <div class="reco-card-top">
-            <span class="reco-type" :style="{ background: typeOf(item.activity.type).color }">
+            <span class="reco-type">
               <AppIcon :name="typeOf(item.activity.type).icon" size="12" />
               {{ typeOf(item.activity.type).label }}
             </span>
@@ -127,25 +118,25 @@
             </span>
           </div>
         </button>
-
-        <div v-if="!recommendations.length" class="reco-empty">
-          暂无可推荐的活动，试试切换角色或先报名一场
-        </div>
       </div>
 
-      <p v-if="isColdStart" class="reco-model-note">
-        <AppIcon name="clock" size="13" /> 你还没有报名或评价记录，先按「近期热门 + 即将开始 + 往期口碑」为你推荐，
-        同类活动最多出现 2 场；参与或评价一场活动后会自动切换为个性化推荐。
-      </p>
-      <p v-else-if="recoSignals.userCF || recoSignals.latent" class="reco-model-note">
-        <span v-if="recoSignals.userCF">
-          <AppIcon name="users" size="12" /> UserCF：{{ recoModels.userCF.neighborCount }} 位最近邻居（{{ neighborSummary }}）
-        </span>
-        <span v-if="recoSignals.userCF && recoSignals.latent"> · </span>
-        <span v-if="recoSignals.latent">
-          <AppIcon name="calculator" size="12" /> 低秩：{{ recoModels.latent.userCount }} 位访客 × {{ typeCount }} 个活动类型，秩 k={{ recoModels.latent.rank }}，RMSE {{ recoModels.latent.rmse }}
-        </span>
-      </p>
+      <details class="reco-details">
+        <summary>推荐依据</summary>
+        <p>{{ recoFormula }}</p>
+        <p v-if="isColdStart" class="reco-model-note">
+                <AppIcon name="clock" size="13" /> 你还没有报名或评价记录，先按「近期热门 + 即将开始 + 往期口碑」为你推荐，
+                同类活动最多出现 2 场；参与或评价一场活动后会自动切换为个性化推荐。
+              </p>
+              <p v-else-if="recoSignals.userCF || recoSignals.latent" class="reco-model-note">
+                <span v-if="recoSignals.userCF">
+                  <AppIcon name="users" size="12" /> UserCF：{{ recoModels.userCF.neighborCount }} 位最近邻居（{{ neighborSummary }}）
+                </span>
+                <span v-if="recoSignals.userCF && recoSignals.latent"> · </span>
+                <span v-if="recoSignals.latent">
+                  <AppIcon name="calculator" size="12" /> 低秩：{{ recoModels.latent.userCount }} 位访客 × {{ typeCount }} 个活动类型，秩 k={{ recoModels.latent.rank }}，RMSE {{ recoModels.latent.rmse }}
+                </span>
+              </p>
+      </details>
     </section>
 
     <!-- ==============================
@@ -159,6 +150,7 @@
           :key="s.key"
           class="filter-chip"
           :class="{ active: activeStatus === s.key }"
+          :aria-pressed="activeStatus === s.key"
           @click="activeStatus = s.key"
         >{{ s.label }}</button>
       </div>
@@ -169,6 +161,7 @@
           :key="t.key"
           class="filter-chip"
           :class="{ active: activeType === t.key }"
+          :aria-pressed="activeType === t.key"
           @click="activeType = t.key"
         ><AppIcon :name="t.icon" size="13" /> {{ t.label }}</button>
       </div>
@@ -185,11 +178,10 @@
         :class="{ 'is-ended': activityStatus(act) === 'ended' }"
         @click="openDetail(act)"
       >
-        <div class="act-card-bar" :style="{ background: typeOf(act.type).color }"></div>
 
         <div class="act-card-body">
           <div class="act-card-top">
-            <span class="act-type" :style="{ color: typeOf(act.type).color, background: typeOf(act.type).color + '18' }">
+            <span class="act-type">
               <AppIcon :name="typeOf(act.type).icon" size="11" /> {{ typeOf(act.type).label }}
             </span>
             <span
@@ -211,7 +203,7 @@
             <div class="seats-track">
               <span
                 class="seats-fill"
-                :style="{ width: fillPercent(act) + '%', background: fillPercent(act) >= 100 ? '#a79599' : typeOf(act.type).color }"
+                :style="{ width: fillPercent(act) + '%', background: activityStatus(act) === 'ended' ? 'var(--muted)' : 'var(--action)' }"
               ></span>
             </div>
             <span class="seats-text">{{ enrolledCount(act.id) }}/{{ act.capacity }}</span>
@@ -243,7 +235,7 @@
     <transition name="fade">
       <div v-if="detailAct" class="act-overlay" @click.self="closeDetail">
         <div class="act-modal" :class="{ 'is-mobile': isMobile }">
-          <div class="act-modal-banner" :style="{ background: `linear-gradient(135deg, ${typeOf(detailAct.type).color}, #81021f)` }">
+          <div class="act-modal-banner">
             <div class="banner-top">
               <span class="banner-type">
                 <AppIcon :name="typeOf(detailAct.type).icon" size="12" />
@@ -283,7 +275,7 @@
                   <div class="detail-label">报名名额</div>
                   <div class="detail-value">
                     {{ enrolledCount(detailAct.id) }} / {{ detailAct.capacity }} 人
-                    <span v-if="fillPercent(detailAct) >= 100" class="detail-full">已满</span>
+                    <span v-if="enrolledCount(detailAct.id) >= detailAct.capacity" class="detail-full">已满</span>
                   </div>
                 </div>
               </div>
@@ -297,6 +289,40 @@
             </div>
 
             <p class="detail-desc">{{ detailAct.desc }}</p>
+
+            <section v-if="showEnrollForm" ref="enrollPanel" class="enroll-panel">
+              <div class="enroll-panel-head">
+                <div>
+                  <span class="enroll-eyebrow">报名信息</span>
+                  <h3>确认你的参与安排</h3>
+                </div>
+                <span class="enroll-step">01 / 02</span>
+              </div>
+              <div class="enroll-grid">
+                <label class="field"><span class="field-label">真实姓名 <b>*</b></span><input v-model.trim="enrollForm.fullName" class="field-input" autocomplete="name" placeholder="请输入姓名" /></label>
+                <label class="field">
+                  <span class="field-label">手机号码 <b>*</b></span>
+                  <input v-model.trim="enrollForm.phone" class="field-input" :class="{ 'field-input-invalid': phoneLengthInvalid }" inputmode="numeric" autocomplete="tel" maxlength="11" aria-describedby="enroll-phone-hint" placeholder="请输入 11 位手机号" />
+                  <small v-if="phoneLengthInvalid" id="enroll-phone-hint" class="enroll-field-error" role="alert">电话号码应为 11 位数字，请确认是否输入错误的电话号码。</small>
+                </label>
+                <label class="field"><span class="field-label">紧急联系人</span><input v-model.trim="enrollForm.emergencyContact" class="field-input" placeholder="姓名与关系" /></label>
+                <label class="field"><span class="field-label">紧急联系电话</span><input v-model.trim="enrollForm.emergencyPhone" class="field-input" inputmode="tel" placeholder="选填" /></label>
+              </div>
+              <label class="field"><span class="field-label">参与备注</span><textarea v-model.trim="enrollForm.notes" class="field-textarea" rows="2" placeholder="可填写无障碍需求、饮食情况或其他需要我们提前知道的信息"></textarea></label>
+              <div class="consent-card">
+                <div class="consent-card-head"><span><AppIcon name="shield" size="14" /> 参与活动同意须知</span><small>{{ consentRead ? '已完成阅读' : '请阅读到底部' }}</small></div>
+                <div ref="consentBody" class="consent-body" @scroll="onConsentScroll">
+                  <p><strong>一、活动性质</strong><br />本活动为公益文化与公共服务活动，报名成功仅代表获得参与资格，具体安排以主办方最终通知为准。</p>
+                  <p><strong>二、信息使用</strong><br />你提交的姓名、手机号及紧急联系人信息仅用于报名核验、活动通知和现场安全联络。活动结束后，主办方将按照内部信息管理要求处理。</p>
+                  <p><strong>三、参与责任</strong><br />请如实填写个人信息，按活动要求准时到场并遵守现场秩序。如身体状况、过敏史或其他情况可能影响参与，请在备注中提前说明。</p>
+                  <p><strong>四、取消与变更</strong><br />如无法参加，请尽早取消报名。因天气、场地或公共安全等原因需要调整时，主办方将通过报名手机号通知。</p>
+                  <p><strong>五、风险提示</strong><br />参加者应根据自身健康状况作出判断，并听从现场工作人员安排。未成年人参加时，应由监护人陪同或按主办方要求提交监护人同意。</p>
+                  <p><strong>六、确认</strong><br />提交报名即表示你已完整阅读并理解以上内容，同意遵守活动规则，并授权主办方按上述范围使用报名信息。</p>
+                </div>
+                <label class="consent-check"><input v-model="consentChecked" type="checkbox" :disabled="!consentRead" /> <span>我已完整阅读并同意《参与活动同意须知》</span></label>
+              </div>
+              <p v-if="enrollError" class="form-error"><AppIcon name="alert" size="14" /> {{ enrollError }}</p>
+            </section>
 
             <div v-if="detailAct.highlights && detailAct.highlights.length" class="detail-highlights">
               <span v-for="h in detailAct.highlights" :key="h" class="detail-highlight">{{ h }}</span>
@@ -383,13 +409,15 @@
               <button class="btn-enroll disabled" disabled>活动已结束</button>
             </template>
 
-            <template v-else-if="fillPercent(detailAct) >= 100">
+            <template v-else-if="enrolledCount(detailAct.id) >= detailAct.capacity">
               <button class="btn-enroll disabled" disabled>名额已满</button>
             </template>
 
-            <template v-else>
-              <button class="btn-enroll" @click="doEnroll">立即报名</button>
+            <template v-else-if="!showEnrollForm">
+              <button class="btn-enroll" @click="openEnrollForm">立即报名</button>
             </template>
+
+            <button v-if="showEnrollForm" class="btn-enroll" :disabled="!canSubmitEnroll" @click="doEnroll">提交报名</button>
 
             <button v-if="can('moderate')" class="btn-del-act" @click="doDeleteActivity">删除活动</button>
           </div>
@@ -448,7 +476,7 @@
 
             <label class="field">
               <span class="field-label">报名名额</span>
-              <input v-model.number="form.capacity" type="number" min="1" max="999" class="field-input" />
+              <input v-model.number="form.capacity" type="number" min="1" max="999" step="1" class="field-input" />
             </label>
 
             <label class="field">
@@ -477,7 +505,7 @@
 </template>
 
 <script setup>
-import { ref, computed, onBeforeUnmount } from 'vue'
+import { ref, computed, nextTick, onBeforeUnmount } from 'vue'
 import {
   useActivityStore,
   ACTIVITY_TYPES,
@@ -489,7 +517,8 @@ import {
   reviewStatusOf,
   formatActivityTime,
   activityTimeHint,
-  formatReviewTime
+  formatReviewTime,
+  isValidCapacity
 } from '../stores/activityStore'
 import { useUserStore, ROLES } from '../stores/userStore'
 import { useViewport } from '../composables/useViewport'
@@ -614,8 +643,23 @@ const roleOf = (key) => ROLES.find(r => r.key === key) || ROLES[3]
 // 详情
 // ==============================
 const detailAct = ref(null)
+const enrollPanel = ref(null)
 const draftRating = ref(0)
 const draftContent = ref('')
+const showEnrollForm = ref(false)
+const consentRead = ref(false)
+const consentChecked = ref(false)
+const enrollError = ref('')
+const consentBody = ref(null)
+const enrollForm = ref({ fullName: '', phone: '', emergencyContact: '', emergencyPhone: '', notes: '' })
+const phoneLengthInvalid = computed(() => {
+  const phone = enrollForm.value.phone.trim()
+  return phone.length > 0 && !/^1\d{10}$/.test(phone)
+})
+const canSubmitEnroll = computed(() =>
+  showEnrollForm.value && enrollForm.value.fullName.trim().length >= 2 &&
+  /^1\d{10}$/.test(enrollForm.value.phone.trim()) && consentRead.value && consentChecked.value
+)
 
 const detailStats = computed(() =>
   detailAct.value ? statsOf(detailAct.value.id) : { count: 0, avg: 0, distribution: [] }
@@ -633,7 +677,18 @@ const openDetail = (act) => {
   detailAct.value = act
   draftRating.value = 0
   draftContent.value = ''
+  showEnrollForm.value = false
+  consentRead.value = false
+  consentChecked.value = false
+  enrollError.value = ''
+  enrollForm.value = { fullName: currentUser.value.name === '注册用户' || currentUser.value.name === '志愿者' ? '' : currentUser.value.name, phone: '', emergencyContact: '', emergencyPhone: '', notes: '' }
   document.body.style.overflow = 'hidden'
+}
+
+const openEnrollForm = async () => {
+  showEnrollForm.value = true
+  await nextTick()
+  enrollPanel.value?.scrollIntoView({ behavior: 'smooth', block: 'center' })
 }
 
 const closeDetail = () => {
@@ -642,8 +697,28 @@ const closeDetail = () => {
 }
 
 const doEnroll = () => {
-  if (!detailAct.value) return
-  enroll(detailAct.value.id, currentRoleKey.value, currentUser.value.name)
+  if (!detailAct.value || !can('enrollActivity')) return
+  if (!enrollForm.value.fullName.trim()) { enrollError.value = '请填写真实姓名'; return }
+  if (!/^1\d{10}$/.test(enrollForm.value.phone.trim())) { enrollError.value = '请填写有效的 11 位手机号'; return }
+  if (!consentRead.value || !consentChecked.value) { enrollError.value = '请完整阅读并同意参与须知'; return }
+  const ok = enroll(detailAct.value.id, currentRoleKey.value, {
+    ...enrollForm.value,
+    consentedAt: Date.now()
+  })
+  if (ok) {
+    enrollError.value = ''
+    showEnrollForm.value = false
+    activityNotice.value = '报名已提交，请留意活动通知'
+    window.clearTimeout(activityNoticeTimer)
+    activityNoticeTimer = window.setTimeout(() => { activityNotice.value = '' }, 3200)
+  } else {
+    enrollError.value = '报名未能提交，请确认名额和活动状态'
+  }
+}
+
+const onConsentScroll = (event) => {
+  const el = event.target
+  if (el.scrollTop + el.clientHeight >= el.scrollHeight - 8) consentRead.value = true
 }
 
 const doCancelEnroll = () => {
@@ -725,6 +800,7 @@ const closeCreate = () => {
 
 const submitCreate = () => {
   const f = form.value
+  formError.value = ''
   if (!f.title.trim()) {
     formError.value = '请填写活动名称'
     return
@@ -743,12 +819,12 @@ const submitCreate = () => {
     formError.value = '结束时间必须晚于开始时间'
     return
   }
-  if (!f.capacity || f.capacity < 1) {
-    formError.value = '名额至少为 1 人'
+  if (!isValidCapacity(f.capacity)) {
+    formError.value = '名额须为 1–999 的整数'
     return
   }
 
-  createActivity(
+  const createdId = createActivity(
     {
       title: f.title,
       type: f.type,
@@ -761,6 +837,7 @@ const submitCreate = () => {
     },
     { roleKey: currentRoleKey.value, userName: currentUser.value.name }
   )
+  if (!createdId) { formError.value = '请填写有效的活动名额'; return }
   activityNotice.value = '活动已提交，等待管理员审核'
   window.clearTimeout(activityNoticeTimer)
   activityNoticeTimer = window.setTimeout(() => {
@@ -781,6 +858,36 @@ onBeforeUnmount(() => {
   gap: 22px;
   padding: 8px 0 40px;
 }
+
+.enroll-panel {
+  display: grid;
+  gap: 16px;
+  margin: 22px 0;
+  padding: 20px;
+  border: 1px solid rgba(128, 34, 52, .12);
+  border-radius: 18px;
+  background: linear-gradient(145deg, rgba(255, 250, 243, .98), rgba(249, 239, 229, .72));
+}
+.enroll-panel-head { display: flex; align-items: center; justify-content: space-between; }
+.enroll-panel-head h3 { margin: 4px 0 0; color: var(--ink, #39252a); font-size: 19px; }
+.enroll-eyebrow { color: var(--accent, #861f32); font-size: 11px; font-weight: 750; letter-spacing: .12em; }
+.enroll-step { padding: 6px 10px; border-radius: 999px; background: rgba(134, 31, 50, .08); color: var(--accent, #861f32); font-size: 11px; font-weight: 700; }
+.enroll-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 13px; }
+.enroll-grid .field-label b { color: #ad243b; }
+.enroll-field-error { color: #b4233c; font-size: 12px; line-height: 1.5; }
+.enroll-panel .field-input-invalid { border-color: #c53b50; box-shadow: 0 0 0 3px rgba(197, 59, 80, .09); }
+.consent-card { overflow: hidden; border: 1px solid rgba(93, 56, 42, .12); border-radius: 14px; background: rgba(255, 255, 255, .76); }
+.consent-card-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; color: #493338; font-size: 13px; font-weight: 750; }
+.consent-card-head > span { display: inline-flex; align-items: center; gap: 7px; }
+.consent-card-head small { color: #9a6a54; font-size: 11px; }
+.consent-body { max-height: 178px; overflow-y: auto; overscroll-behavior: contain; padding: 2px 14px 12px; color: #685c58; font-size: 12px; line-height: 1.8; scrollbar-color: #b98b78 #f5eee9; }
+.consent-body p { margin: 8px 0; }
+.consent-body strong { color: #46353a; }
+.consent-check { display: flex; align-items: flex-start; gap: 9px; padding: 11px 14px; border-top: 1px solid rgba(93, 56, 42, .09); color: #57454a; font-size: 12px; line-height: 1.6; cursor: pointer; }
+.consent-check input { width: 16px; height: 16px; margin: 1px 0 0; accent-color: #891f35; }
+.consent-check input:disabled + span { color: #aaa1a1; }
+.enroll-panel :deep(.form-error) { margin: 0; }
+.act-modal-footer .btn-enroll:disabled { cursor: not-allowed; opacity: .48; filter: grayscale(.2); }
 
 /* ==============================
    头部
@@ -1018,23 +1125,6 @@ onBeforeUnmount(() => {
   border-radius: 9px;
 }
 
-.reco-cold-tag {
-  font-size: 10.5px;
-  font-weight: 700;
-  color: #b26a00;
-  background: rgba(249, 168, 37, 0.16);
-  padding: 2px 9px;
-  border-radius: 9px;
-  white-space: nowrap;
-}
-
-.reco-formula {
-  font-size: 11px;
-  color: #7d87b8;
-  font-weight: 600;
-  cursor: help;
-}
-
 .reco-model-note {
   margin: 10px 0 0;
   padding: 8px 12px;
@@ -1167,14 +1257,6 @@ onBeforeUnmount(() => {
   color: #9a858a;
 }
 
-.reco-empty {
-  grid-column: 1 / -1;
-  text-align: center;
-  padding: 22px 0;
-  font-size: 12.5px;
-  color: #9a858a;
-}
-
 /* ==============================
    筛选
    ============================== */
@@ -1280,11 +1362,6 @@ onBeforeUnmount(() => {
 
 .act-card.is-ended {
   opacity: 0.78;
-}
-
-.act-card-bar {
-  width: 5px;
-  flex-shrink: 0;
 }
 
 .act-card-body {
@@ -2078,6 +2155,10 @@ onBeforeUnmount(() => {
 }
 
 @media (max-width: 768px) {
+  .enroll-panel { gap: 13px; margin: 16px 0; padding: 15px; border-radius: 15px; }
+  .enroll-grid { grid-template-columns: 1fr; gap: 11px; }
+  .consent-body { max-height: 160px; }
+  .enroll-panel-head h3 { font-size: 17px; }
   .act-overlay {
     padding: 0;
     align-items: flex-end;
@@ -2233,10 +2314,6 @@ onBeforeUnmount(() => {
   transform: translateY(-2px);
   border-color: rgba(197, 34, 55, 0.2);
   box-shadow: 0 14px 32px rgba(106, 34, 48, 0.1);
-}
-
-.act-card-bar {
-  width: 4px;
 }
 
 .btn-enroll,

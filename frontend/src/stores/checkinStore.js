@@ -1,12 +1,14 @@
 import { ref, computed } from 'vue'
-import { useLocationStore } from './locationStore'
+import { useLocationStore } from './locationStore.js'
+import { nextId } from '../utils/records.js'
 
 const STORAGE_KEY = 'redcross_checkins'
 
 const loadFromStorage = () => {
   try {
     const data = localStorage.getItem(STORAGE_KEY)
-    return data ? JSON.parse(data) : []
+    const records = data ? JSON.parse(data) : []
+    return Array.isArray(records) ? records : []
   } catch {
     return []
   }
@@ -23,14 +25,11 @@ const saveToStorage = () => {
 }
 
 export const useCheckinStore = () => {
-  const { locations } = useLocationStore()
-
-  const _findLocation = (id) => {
-    return locations.value.find(l => l.id === Number(id))
-  }
+  const { getLocationById } = useLocationStore()
+  const byPlace = computed(() => new Map(checkinsRef.value.map(c => [c.locationId, c])))
 
   const addCheckin = (locationId, note) => {
-    const location = _findLocation(locationId)
+    const location = getLocationById(locationId)
     if (!location) return false
 
     const existingIndex = checkinsRef.value.findIndex(c => c.locationId === Number(locationId))
@@ -46,7 +45,7 @@ export const useCheckinStore = () => {
     })
 
     const record = {
-      id: timestamp,
+      id: existingIndex < 0 ? nextId(checkinsRef.value) : checkinsRef.value[existingIndex].id,
       locationId: Number(locationId),
       locationName: location.name,
       location: location.location,
@@ -58,7 +57,6 @@ export const useCheckinStore = () => {
     }
 
     if (existingIndex >= 0) {
-      record.id = checkinsRef.value[existingIndex].id
       checkinsRef.value.splice(existingIndex, 1, record)
     } else {
       checkinsRef.value.unshift(record)
@@ -78,23 +76,10 @@ export const useCheckinStore = () => {
     return false
   }
 
-  const hasCheckedIn = (locationId) => {
-    return checkinsRef.value.some(c => c.locationId === Number(locationId))
-  }
-
-  const getCheckinById = (id) => {
-    return checkinsRef.value.find(c => c.id === Number(id) || c.locationId === Number(id))
-  }
-
-  const getCheckinNote = (locationId) => {
-    const c = checkinsRef.value.find(c => c.locationId === Number(locationId))
-    return c?.note || ''
-  }
-
-  const getCheckinTime = (locationId) => {
-    const c = checkinsRef.value.find(c => c.locationId === Number(locationId))
-    return c?.checkinTime || ''
-  }
+  const hasCheckedIn = id => byPlace.value.has(Number(id))
+  const getCheckinById = id => byPlace.value.get(Number(id)) ?? checkinsRef.value.find(c => c.id === Number(id))
+  const getCheckinNote = id => byPlace.value.get(Number(id))?.note || ''
+  const getCheckinTime = id => byPlace.value.get(Number(id))?.checkinTime || ''
 
   const updateNote = (id, note) => {
     const checkin = checkinsRef.value.find(c => c.id === Number(id))

@@ -28,7 +28,7 @@ const applyTheme = (value) => {
   document.documentElement.style.colorScheme = value
   const metaThemeColor = document.querySelector('meta[name="theme-color"]')
   if (metaThemeColor) {
-    metaThemeColor.setAttribute('content', value === 'dark' ? '#0b0b0d' : '#feeee1')
+    metaThemeColor.setAttribute('content', value === 'dark' ? '#312426' : '#fffdf8')
   }
 }
 
@@ -44,7 +44,10 @@ const setTheme = (value) => {
   return true
 }
 
-const toggleTheme = () => setTheme(isDark.value ? 'light' : 'dark')
+const toggleTheme = () => {
+  const next = isDark.value ? 'light' : 'dark'
+  setTheme(next)
+}
 
 applyTheme(theme.value)
 

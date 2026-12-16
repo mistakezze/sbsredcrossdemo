@@ -1,13 +1,7 @@
 <template>
-  <section class="route-gis" aria-label="路线 1 步行地图">
+  <section class="route-gis" aria-label="五站步行地图">
     <header class="route-gis-head">
-      <div>
-        <span class="route-gis-kicker">
-          <AppIcon name="map" size="14" />
-          GIS WALKING ROUTE
-        </span>
-        <h3>五站步行路线图</h3>
-      </div>
+      <h3>步行地图</h3>
       <div class="route-gis-summary">
         <span><AppIcon name="route" size="13" /> {{ formatDistance(distance) }}</span>
         <span><AppIcon name="clock" size="13" /> 步行约 {{ formatDuration(duration) }}</span>
@@ -19,7 +13,7 @@
 
       <aside class="route-gis-directions">
         <div class="route-gis-directions-head">
-          <strong>沿途怎么走</strong>
+          <strong>步行指引</strong>
           <small>{{ legs.length }} 段步行路线</small>
         </div>
         <ol>
@@ -40,13 +34,13 @@
       <span><i class="is-route"></i> 推荐步行道路</span>
       <span><i class="is-start"></i> 起点</span>
       <span><i class="is-end"></i> 终点</span>
-      <small>路线几何来自公开步行路由数据，现场通行以道路实际管控为准</small>
+      <small>路线仅供参考，请以现场道路通行情况为准</small>
     </footer>
   </section>
 </template>
 
 <script setup>
-import { nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
+import { nextTick, onActivated, onBeforeUnmount, onMounted, ref } from 'vue'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import AppIcon from './AppIcon.vue'
@@ -99,7 +93,7 @@ const stopName = (id) => props.stops.find(stop => stop.id === id)?.name || `站�
 const markerIcon = (index) =>
   L.divIcon({
     className: 'route-gis-marker-host',
-    html: `<span class="route-gis-marker">${index + 1}</span>`,
+    html: `<span class="route-gis-marker ${index === 0 ? 'is-start' : index === props.stops.length - 1 ? 'is-end' : ''}">${index + 1}</span>`,
     iconSize: [34, 34],
     iconAnchor: [17, 17]
   })
@@ -135,7 +129,7 @@ const initMap = () => {
   }).addTo(map)
 
   const routeLine = L.polyline(routePoints, {
-    color: '#c62442',
+    color: '#7F2D2F',
     weight: 5,
     opacity: 0.96,
     lineCap: 'round',
@@ -164,6 +158,8 @@ const initMap = () => {
   window.setTimeout(() => map?.invalidateSize(), 60)
 }
 
+onActivated(() => nextTick(() => map?.invalidateSize()))
+
 onMounted(() => {
   nextTick(initMap)
 })
@@ -177,66 +173,20 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
-.route-gis {
-  position: relative;
-  z-index: 1;
-  margin-top: 20px;
-  padding: 18px;
-  border: 1px solid var(--apple-separator);
-  border-radius: 20px;
-  background:
-    radial-gradient(circle at 100% 0%, rgba(239, 86, 84, 0.1), transparent 32%),
-    rgba(255, 250, 244, 0.72);
-}
-
-.route-gis-head {
+.route-gis { margin-top: 24px; }
+.route-gis-head, .route-gis-summary, .route-gis-summary span {
   display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 18px;
-  margin-bottom: 14px;
-}
-
-.route-gis-kicker {
-  display: inline-flex;
   align-items: center;
-  gap: 6px;
-  color: var(--apple-red-deep);
-  font-size: 10px;
-  font-weight: 800;
-  letter-spacing: 0.08em;
-}
-
-#app .route-gis-head h3 {
-  margin: 5px 0 0;
-  color: var(--apple-ink);
-  font-size: 20px;
-}
-
-.route-gis-summary {
-  display: flex;
-  gap: 7px;
   flex-wrap: wrap;
-  justify-content: flex-end;
+  gap: 8px;
 }
-
-.route-gis-summary span {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 6px 8px;
-  color: var(--apple-secondary);
-  font-size: 11px;
-  font-weight: 650;
-  border: 1px solid rgba(129, 2, 31, 0.07);
-  border-radius: 7px;
-  background: rgba(255, 255, 255, 0.55);
-}
-
+.route-gis-head { justify-content: space-between; margin-bottom: 16px; }
+#app .route-gis-head h3 { color: var(--ink); font-size: 18px; }
+.route-gis-summary { gap: 16px; color: var(--muted); font-size: 14px; }
 .route-gis-layout {
   display: grid;
   grid-template-columns: minmax(0, 1.35fr) minmax(280px, 0.65fr);
-  gap: 12px;
+  gap: 16px;
   align-items: stretch;
 }
 
@@ -247,7 +197,7 @@ onBeforeUnmount(() => {
   overflow: hidden;
   border: 1px solid rgba(129, 2, 31, 0.09);
   border-radius: 15px;
-  background: #f4eee7;
+  background: var(--soft);
   z-index: 0;
 }
 
@@ -255,96 +205,23 @@ onBeforeUnmount(() => {
   min-width: 0;
   max-height: 480px;
   overflow-y: auto;
-  padding: 13px;
-  border: 1px solid rgba(129, 2, 31, 0.07);
-  border-radius: 15px;
-  background: rgba(255, 255, 255, 0.52);
-  scrollbar-width: thin;
-  scrollbar-color: rgba(129, 2, 31, 0.2) transparent;
+  padding: 16px;
+  border-radius: 16px;
+  background: var(--paper);
 }
-
-.route-gis-directions-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding-bottom: 9px;
-  border-bottom: 1px solid rgba(129, 2, 31, 0.07);
-}
-
-.route-gis-directions-head strong {
-  color: var(--apple-ink);
-  font-size: 13px;
-}
-
-.route-gis-directions-head small {
-  color: var(--apple-tertiary);
-  font-size: 9.5px;
-}
-
-.route-gis-directions ol {
-  display: grid;
-  gap: 7px;
-  margin-top: 9px;
-  list-style: none;
-}
-
+.route-gis-directions-head { display: flex; align-items: center; justify-content: space-between; font-size: 16px; }
+.route-gis-directions-head small, .route-gis-leg-copy small { color: var(--muted); font-size: 12px; }
 .route-gis-directions li {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  padding: 10px;
-  border-radius: 9px;
-  background: rgba(129, 2, 31, 0.035);
+  display: flex; align-items: flex-start; gap: 8px; margin-top: 16px;
+  padding: 16px 0 0; border-top: 1px solid var(--line);
 }
-
 .route-gis-leg-number {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 20px;
-  height: 20px;
-  color: #fff;
-  font-size: 9px;
-  font-weight: 800;
-  flex-shrink: 0;
-  border-radius: 50%;
-  background: var(--apple-red-deep);
+  display: grid; place-items: center; flex: 0 0 24px; height: 24px;
+  border-radius: 50%; background: var(--tint); color: var(--accent); font-size: 13px;
 }
-
-.route-gis-leg-copy {
-  display: flex;
-  min-width: 0;
-  flex-direction: column;
-}
-
-.route-gis-leg-copy strong {
-  color: var(--apple-ink);
-  font-size: 11px;
-  line-height: 1.45;
-}
-
-.route-gis-leg-copy > span {
-  margin-top: 2px;
-  color: var(--apple-red-deep);
-  font-size: 10px;
-  font-weight: 650;
-  line-height: 1.4;
-}
-
-.route-gis-leg-copy small {
-  margin-top: 2px;
-  color: var(--apple-tertiary);
-  font-size: 9.5px;
-}
-
-.route-gis-leg-copy p {
-  margin-top: 4px;
-  color: var(--apple-secondary);
-  font-size: 10px;
-  line-height: 1.55;
-}
-
+.route-gis-leg-copy { display: flex; flex-direction: column; gap: 4px; font-size: 14px; }
+.route-gis-leg-copy > span { color: var(--accent); font-size: 13px; }
+.route-gis-leg-copy p { font-size: 13px; line-height: 1.6; color: var(--muted); }
 .route-gis-legend {
   display: flex;
   align-items: center;
@@ -352,7 +229,7 @@ onBeforeUnmount(() => {
   flex-wrap: wrap;
   margin-top: 10px;
   color: var(--apple-secondary);
-  font-size: 9px;
+  font-size: 12px;
 }
 
 .route-gis-legend span {
@@ -366,27 +243,30 @@ onBeforeUnmount(() => {
   width: 14px;
   height: 3px;
   border-radius: 9px;
-  background: #c62442;
+  background: #7F2D2F;
 }
+
+:deep(.route-gis-marker.is-start) { background: #542122; }
+:deep(.route-gis-marker.is-end) { background: #54575a; }
 
 .route-gis-legend i.is-start {
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: #81021f;
+  background: #542122;
 }
 
 .route-gis-legend i.is-end {
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: #ef5654;
+  background: #54575a;
 }
 
 .route-gis-legend small {
   margin-left: auto;
   color: var(--apple-tertiary);
-  font-size: 8.5px;
+  font-size: 12px;
 }
 
 :deep(.route-gis-marker-host) {
@@ -401,11 +281,11 @@ onBeforeUnmount(() => {
   width: 32px;
   height: 32px;
   color: #fff;
-  font-size: 12px;
-  font-weight: 800;
+  font-size: 13px;
+  font-weight: 700;
   border: 3px solid #fff;
   border-radius: 50%;
-  background: linear-gradient(145deg, #ef5654, #81021f);
+  background: var(--action);
   box-shadow: 0 5px 14px rgba(76, 7, 24, 0.32);
 }
 
@@ -413,16 +293,16 @@ onBeforeUnmount(() => {
   padding: 6px 8px;
   color: var(--apple-ink);
   font-family: inherit;
-  font-size: 9px;
+  font-size: 12px;
   font-weight: 650;
   border: 1px solid rgba(129, 2, 31, 0.1);
   border-radius: 7px;
-  background: rgba(255, 250, 244, 0.96);
+  background: var(--paper);
   box-shadow: 0 5px 16px rgba(74, 2, 20, 0.13);
 }
 
 :deep(.route-gis-tooltip::before) {
-  border-top-color: rgba(255, 250, 244, 0.96);
+  border-top-color: var(--paper);
 }
 
 @media (max-width: 900px) {
@@ -442,15 +322,10 @@ onBeforeUnmount(() => {
 }
 
 @media (max-width: 768px) {
-  .route-gis {
-    margin-top: 14px;
-    padding: 12px;
-  }
+
 
   .route-gis-head {
-    align-items: flex-start;
-    flex-direction: column;
-    gap: 9px;
+    gap: 8px;
   }
 
   .route-gis-summary {
@@ -474,8 +349,8 @@ onBeforeUnmount(() => {
 
 @media (max-width: 480px) {
   .route-gis-map {
-    height: 420px;
-    min-height: 420px;
+    height: clamp(320px,43dvh,420px);
+    min-height: 320px;
   }
 }
 
@@ -491,26 +366,4 @@ onBeforeUnmount(() => {
   }
 }
 
-:root[data-theme="dark"] .route-gis {
-  border-color: rgba(255, 255, 255, 0.075);
-  background:
-    radial-gradient(circle at 100% 0%, rgba(239, 86, 84, 0.1), transparent 32%),
-    rgba(255, 255, 255, 0.025);
-}
-
-:root[data-theme="dark"] .route-gis-summary span,
-:root[data-theme="dark"] .route-gis-directions {
-  border-color: rgba(255, 255, 255, 0.075);
-  background: rgba(255, 255, 255, 0.035);
-}
-
-:root[data-theme="dark"] .route-gis-directions li {
-  background: rgba(255, 255, 255, 0.035);
-}
-
-:root[data-theme="dark"] :deep(.route-gis-tooltip) {
-  color: #feeee1;
-  border-color: rgba(255, 255, 255, 0.1);
-  background: rgba(29, 23, 26, 0.96);
-}
 </style>

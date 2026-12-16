@@ -10,7 +10,7 @@ const routes = [
   {
     path: '/routes',
     name: 'Routes',
-    component: () => import('../views/Routes.vue')
+    redirect: to => ({ path: '/map', query: { ...to.query, view: 'route' }, hash: to.hash })
   },
   {
     path: '/museum',
@@ -20,7 +20,7 @@ const routes = [
   {
     path: '/map',
     name: 'Map',
-    component: () => import('../views/Map.vue')
+    component: () => import('../views/Journey.vue')
   },
   {
     path: '/activities',
@@ -72,7 +72,7 @@ const router = createRouter({
   history: createWebHistory(),
   routes,
   scrollBehavior() {
-    return { top: 0, behavior: 'smooth' }
+    return { top: 0, behavior: 'instant' }
   }
 })
 

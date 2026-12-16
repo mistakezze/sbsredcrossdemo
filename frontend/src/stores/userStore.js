@@ -3,7 +3,7 @@ import {
   SIMULATED_REGISTERED_USERS,
   SIMULATED_USER_BY_ID,
   pickRandomRegisteredUsers
-} from '../data/demoUsers'
+} from '../data/demoUsers.js'
 
 const STORAGE_KEY = 'redcross_current_role'
 

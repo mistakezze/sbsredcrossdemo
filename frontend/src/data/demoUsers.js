@@ -1,4 +1,4 @@
-import { HERITAGE_LOCATIONS } from './heritageLocations'
+import { HERITAGE_LOCATIONS } from './heritageLocations.js'
 
 const LOCATION_TEMPLATES = HERITAGE_LOCATIONS.map(location => ({
   id: location.id,

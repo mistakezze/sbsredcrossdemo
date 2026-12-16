@@ -1,3 +1,4 @@
+import { isRating, ratingIndex, nextId } from '../utils/records.js'
 import { ref } from 'vue'
 
 const STORAGE_KEY = 'redcross_reviews'
@@ -84,6 +85,8 @@ const loadFromStorage = () => {
 
 const reviewsRef = ref(loadFromStorage())
 
+const getStats = ratingIndex(reviewsRef, 'locationId')
+
 const saveToStorage = () => {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(reviewsRef.value))
@@ -111,23 +114,6 @@ export const useReviewStore = () => {
       .sort((a, b) => b.timestamp - a.timestamp)
   }
 
-  // 统计：数量 / 平均分 / 各星级分布（下标 0 对应 1 星）
-  const getStats = (locationId) => {
-    const list = getReviewsByLocation(locationId)
-    const count = list.length
-    const distribution = [0, 0, 0, 0, 0]
-    let sum = 0
-    list.forEach(r => {
-      sum += r.rating
-      if (r.rating >= 1 && r.rating <= 5) distribution[r.rating - 1] += 1
-    })
-    return {
-      count,
-      avg: count ? Number((sum / count).toFixed(1)) : 0,
-      distribution
-    }
-  }
-
   const getAvgRating = (locationId) => getStats(locationId).avg
 
   // 当前角色在某地点已发布的评价
@@ -139,15 +125,15 @@ export const useReviewStore = () => {
   // 新增或更新（同一角色对同一地点只保留一条）
   const addReview = (locationId, { roleKey, userName, rating, content }) => {
     const rid = Number(locationId)
-    const safeRating = Math.min(5, Math.max(1, Number(rating) || 0))
-    if (!safeRating) return false
+    const safeRating = Number(rating)
+    if (!isRating(safeRating)) return false
 
     const idx = reviewsRef.value.findIndex(
       r => r.locationId === rid && r.roleKey === roleKey
     )
 
     const record = {
-      id: idx >= 0 ? reviewsRef.value[idx].id : Date.now(),
+      id: idx >= 0 ? reviewsRef.value[idx].id : nextId(reviewsRef.value),
       locationId: rid,
       roleKey,
       userName,

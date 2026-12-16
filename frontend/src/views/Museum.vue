@@ -1,18 +1,9 @@
 <template>
   <div class="museum-page">
-    <header class="museum-hero">
-      <div class="museum-hero-glow" aria-hidden="true"></div>
+    <header :key="activeHallKey" class="museum-hero">
       <div class="museum-hero-copy">
-        <span class="museum-eyebrow">
-          <AppIcon name="book" size="14" />
-          红十字历史馆
-        </span>
         <h1>{{ activeHall.name }}</h1>
-        <p class="museum-english">{{ activeHall.englishName }}</p>
         <p class="museum-intro">{{ activeHall.intro }}</p>
-      </div>
-      <div class="museum-hero-mark" aria-hidden="true">
-        <AppIcon :name="activeHall.key === 'china' ? 'globe' : 'building'" size="39" />
       </div>
       <div class="museum-stats">
         <div v-for="stat in activeHall.stats" :key="stat.label" class="museum-stat">
@@ -28,6 +19,7 @@
         :key="hall.key"
         class="museum-hall-button"
         :class="{ active: activeHallKey === hall.key }"
+        :aria-pressed="activeHallKey === hall.key"
         @click="selectHall(hall.key)"
       >
         <span class="museum-hall-icon">
@@ -47,6 +39,7 @@
         :key="section.key"
         class="museum-topic-button"
         :class="{ active: activeSectionKey === section.key }"
+        :aria-pressed="activeSectionKey === section.key"
         @click="activeSectionKey = section.key"
       >
         <AppIcon :name="section.icon" size="15" />
@@ -54,7 +47,7 @@
       </button>
     </nav>
 
-    <section class="museum-content">
+    <section :key="`${activeHallKey}-${activeSectionKey}`" class="museum-content">
       <header class="museum-section-head">
         <span class="museum-section-kicker">{{ activeSection.kicker }}</span>
         <h2>{{ activeSection.title }}</h2>
@@ -210,42 +203,8 @@ watch(
   box-shadow: 0 20px 48px rgba(71, 0, 18, 0.2);
 }
 
-.museum-hero-glow {
-  position: absolute;
-  top: -160px;
-  right: 100px;
-  z-index: -1;
-  width: 380px;
-  height: 380px;
-  border: 1px solid rgba(254, 238, 225, 0.08);
-  border-radius: 50%;
-}
-
-.museum-hero-glow::after {
-  content: "";
-  position: absolute;
-  inset: 54px;
-  border: 1px solid rgba(254, 238, 225, 0.06);
-  border-radius: inherit;
-}
-
 .museum-hero-copy {
   max-width: 760px;
-}
-
-.museum-eyebrow {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  margin-bottom: 14px;
-  padding: 6px 10px;
-  border: 1px solid rgba(254, 238, 225, 0.16);
-  border-radius: 999px;
-  background: rgba(254, 238, 225, 0.08);
-  color: rgba(254, 238, 225, 0.84);
-  font-size: 10px;
-  font-weight: 680;
-  letter-spacing: 0.04em;
 }
 
 #app .museum-hero h1 {
@@ -256,36 +215,12 @@ watch(
   letter-spacing: -0.055em;
 }
 
-.museum-english {
-  margin-top: 3px;
-  color: rgba(254, 238, 225, 0.46);
-  font-size: 10px;
-  font-weight: 650;
-  letter-spacing: 0.13em;
-  text-transform: uppercase;
-}
-
 .museum-intro {
   max-width: 650px;
   margin-top: 13px;
   color: rgba(254, 238, 225, 0.7);
   font-size: 12.5px;
   line-height: 1.8;
-}
-
-.museum-hero-mark {
-  width: 76px;
-  height: 76px;
-  display: grid;
-  place-items: center;
-  align-self: start;
-  border: 1px solid rgba(254, 238, 225, 0.15);
-  border-radius: 23px;
-  background: rgba(254, 238, 225, 0.09);
-  color: rgba(254, 238, 225, 0.82);
-  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.1) inset;
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
 }
 
 .museum-stats {
@@ -811,12 +746,6 @@ watch(
 
   .museum-intro {
     font-size: 11px;
-  }
-
-  .museum-hero-mark {
-    width: 48px;
-    height: 48px;
-    border-radius: 15px;
   }
 
   .museum-stats {

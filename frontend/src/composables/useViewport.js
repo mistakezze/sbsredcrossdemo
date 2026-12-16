@@ -1,35 +1,9 @@
-import { ref, onMounted, onBeforeUnmount } from 'vue'
+import { ref } from 'vue'
 
-const MOBILE_BREAKPOINT = 768
+const mobile = window.matchMedia('(max-width: 767px)')
+const isMobile = ref(mobile.matches)
+const sync = event => { isMobile.value = event.matches }
+mobile.addEventListener('change', sync)
+if (import.meta.hot) import.meta.hot.dispose(() => mobile.removeEventListener('change', sync))
 
-const isMobile = ref(false)
-const width = ref(window.innerWidth)
-const height = ref(window.innerHeight)
-
-function update () {
-  width.value = window.innerWidth
-  height.value = window.innerHeight
-  isMobile.value = window.innerWidth < MOBILE_BREAKPOINT
-}
-
-let initialized = false
-
-export function useViewport () {
-  onMounted(() => {
-    if (!initialized) {
-      update()
-      window.addEventListener('resize', update)
-      window.addEventListener('orientationchange', update)
-      initialized = true
-    } else {
-      update()
-    }
-  })
-
-  return {
-    isMobile,
-    width,
-    height,
-    breakpoint: MOBILE_BREAKPOINT
-  }
-}
+export const useViewport = () => ({ isMobile })

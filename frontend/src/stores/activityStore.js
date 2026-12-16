@@ -1,15 +1,18 @@
+import { isRating, ratingIndex, nextId } from '../utils/records.js'
 import { ref, computed } from 'vue'
-import { fitUserCF } from '../utils/userCF'
-import { fitLowRankPreference } from '../utils/lowRankModel'
-import { buildCollaborativeSignal } from '../utils/cfBlend'
+import { fitUserCF } from '../utils/userCF.js'
+import { fitLowRankPreference } from '../utils/lowRankModel.js'
+import { buildCollaborativeSignal } from '../utils/cfBlend.js'
 import {
   SIMULATED_ACTIVITY_REVIEWS,
   SIMULATED_ACTIVITY_ENROLLMENTS,
   SIMULATED_USER_BY_ID
-} from '../data/demoUsers'
+} from '../data/demoUsers.js'
 
 const STORAGE_KEY = 'redcross_activity_state_v2'
 const DAY = 86400000
+
+export const isValidCapacity = value => Number.isSafeInteger(Number(value)) && Number(value) >= 1 && Number(value) <= 999
 
 // 活动条目少、新活动又没有评分，直接在「活动」维度做协同过滤会全程冷启动，
 // 因此在「活动类型」维度上做协同过滤，再把类型偏好映射回具体活动。
@@ -332,6 +335,7 @@ const loadFromStorage = () => {
 }
 
 const state = ref(loadFromStorage())
+const statsOf = ratingIndex(computed(() => state.value.reviews), 'activityId')
 
 const persist = () => {
   try {
@@ -422,16 +426,24 @@ export const useActivityStore = () => {
       e => e.activityId === Number(activityId) && e.roleKey === roleKey
     )
 
-  const enroll = (activityId, roleKey, userName) => {
+  const enroll = (activityId, roleKey, participant = {}) => {
     const act = state.value.activities.find(a => a.id === Number(activityId))
     if (!act || reviewStatusOf(act) !== 'approved') return false
-    if (isEnrolled(activityId, roleKey)) return false
+    if (!roleKey || roleKey === 'guest' || activityStatus(act) === 'ended') return false
+    if (!Number.isSafeInteger(act.capacity) || isEnrolled(activityId, roleKey)) return false
     if (enrolledCount(activityId) >= act.capacity) return false
+    const details = typeof participant === 'string' ? { fullName: participant } : participant
     state.value.enrollments.push({
-      id: Date.now(),
+      id: nextId(state.value.enrollments),
       activityId: Number(activityId),
       roleKey,
-      userName,
+      userName: details.fullName || details.userName || '',
+      fullName: details.fullName || details.userName || '',
+      phone: details.phone || '',
+      emergencyContact: details.emergencyContact || '',
+      emergencyPhone: details.emergencyPhone || '',
+      notes: details.notes || '',
+      consentedAt: details.consentedAt || Date.now(),
       timestamp: Date.now()
     })
     persist()
@@ -456,18 +468,6 @@ export const useActivityStore = () => {
       .filter(r => r.activityId === Number(activityId))
       .sort((a, b) => b.timestamp - a.timestamp)
 
-  const statsOf = (activityId) => {
-    const list = reviewsOf(activityId)
-    const count = list.length
-    const distribution = [0, 0, 0, 0, 0]
-    let sum = 0
-    list.forEach(r => {
-      sum += r.rating
-      if (r.rating >= 1 && r.rating <= 5) distribution[r.rating - 1] += 1
-    })
-    return { count, avg: count ? Number((sum / count).toFixed(1)) : 0, distribution }
-  }
-
   const myReviewOf = (activityId, roleKey) =>
     state.value.reviews.find(
       r => r.activityId === Number(activityId) && r.roleKey === roleKey
@@ -483,13 +483,13 @@ export const useActivityStore = () => {
   }
 
   const addReview = (activityId, { roleKey, userName, rating, content }) => {
-    const safeRating = Math.min(5, Math.max(1, Number(rating) || 0))
-    if (!safeRating) return false
+    const safeRating = Number(rating)
+    if (!isRating(safeRating)) return false
     const idx = state.value.reviews.findIndex(
       r => r.activityId === Number(activityId) && r.roleKey === roleKey
     )
     const record = {
-      id: idx >= 0 ? state.value.reviews[idx].id : Date.now(),
+      id: idx >= 0 ? state.value.reviews[idx].id : nextId(state.value.reviews),
       activityId: Number(activityId),
       roleKey,
       userName,
@@ -515,7 +515,9 @@ export const useActivityStore = () => {
   // 发布与删除
   // ==============================
   const createActivity = (payload, organizer) => {
-    const id = Date.now()
+    const capacity = Number(payload.capacity ?? 30)
+    if (!isValidCapacity(capacity)) return 0
+    const id = nextId(state.value.activities)
     state.value.activities.unshift({
       id,
       title: payload.title.trim(),
@@ -525,7 +527,7 @@ export const useActivityStore = () => {
       highlights: payload.highlights || [],
       startTime: payload.startTime,
       endTime: payload.endTime,
-      capacity: Number(payload.capacity) || 30,
+      capacity,
       baseEnrolled: 0,
       organizerRole: organizer.roleKey,
       organizerName: organizer.userName,

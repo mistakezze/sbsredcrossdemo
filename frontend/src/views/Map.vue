@@ -1,52 +1,90 @@
 <template>
   <div class="map-page">
-    <!-- ==============================
-         页面头部
-         ============================== -->
-    <header v-if="!isMobile" class="pc-map-header">
-      <div class="pc-header-text">
-        <span class="pc-header-badge"><AppIcon name="map" size="13" /> 红十字地图</span>
-        <h1 class="pc-header-title">上海红十字历史地点地图</h1>
-        <p class="pc-header-desc">依据中国馆与上海馆展陈稿，梳理红十字运动在上海的诞生地、会址、医疗机构与救援现场。</p>
+    <div class="map-toolbar" :class="{ 'is-mobile': isMobile }">
+      <div class="toolbar-filters">
+        <button
+          v-for="f in eraFilters"
+          :key="f.key"
+          class="filter-btn"
+          :class="{ active: activeEra === f.key }"
+          :aria-pressed="activeEra === f.key"
+          @click="activeEra = f.key"
+        >
+          <span><AppIcon :name="f.icon" size="14" /> {{ f.label }}</span>
+          <span class="filter-count">{{ f.count }}</span>
+        </button>
       </div>
-      <div class="pc-header-stats">
-        <div class="pc-stat-card">
-          <div class="pc-stat-value">{{ stats.all.done }}<span class="pc-stat-total">/{{ stats.all.total }}</span></div>
-          <div class="pc-stat-label">全部打卡</div>
-          <div class="pc-stat-bar"><span :style="{ width: percent(stats.all) }"></span></div>
-        </div>
-        <div class="pc-stat-card">
-          <div class="pc-stat-value">{{ stats.history.done }}<span class="pc-stat-total">/{{ stats.history.total }}</span></div>
-          <div class="pc-stat-label"><AppIcon name="historic" size="13" /> 历史地点</div>
-          <div class="pc-stat-bar"><span :style="{ width: percent(stats.history) }"></span></div>
-        </div>
-        <div class="pc-stat-card">
-          <div class="pc-stat-value">{{ stats.modern.done }}<span class="pc-stat-total">/{{ stats.modern.total }}</span></div>
-          <div class="pc-stat-label"><AppIcon name="city" size="13" /> 现代地点</div>
-          <div class="pc-stat-bar"><span :style="{ width: percent(stats.modern) }"></span></div>
-        </div>
+      <div class="toolbar-actions">
+        <button
+          class="action-btn"
+          :class="{ active: !!userLocation, busy: locating }"
+          :disabled="locating"
+          @click="locateMe"
+        >
+          <AppIcon :name="locating ? 'clock' : userLocation ? 'navigation' : 'target'" size="14" />
+          {{ locating ? '定位中' : userLocation ? '已定位' : '我的位置' }}
+        </button>
+        <button
+          v-if="userLocation"
+          class="action-btn"
+          :class="{ active: sortMode === 'distance' }"
+          @click="toggleSort"
+        >
+          <AppIcon name="upDown" size="14" /> 距离排序
+        </button>
+        <button class="action-btn" @click="fitAll"><AppIcon name="map" size="14" /> 显示全图</button>
+        <button v-if="can('uploadLocation')" class="action-btn" @click="goPlaces">
+          <AppIcon name="building" size="14" /> 地点管理
+        </button>
       </div>
-    </header>
+    </div>
 
-    <header v-else class="m-map-header">
-      <span class="m-header-badge"><AppIcon name="map" size="13" /> 红十字地图</span>
-      <h1 class="m-header-title">上海红十字历史地点地图</h1>
-      <p class="m-header-desc">从展陈文献中定位会址、救护现场与组织旧址</p>
-      <div class="m-header-stats">
-        <div class="m-stat">
-          <span class="m-stat-value">{{ stats.all.done }}<i>/{{ stats.all.total }}</i></span>
-          <span class="m-stat-label">全部</span>
-        </div>
-        <div class="m-stat">
-          <span class="m-stat-value">{{ stats.history.done }}<i>/{{ stats.history.total }}</i></span>
-          <span class="m-stat-label"><AppIcon name="historic" size="12" /> 历史</span>
-        </div>
-        <div class="m-stat">
-          <span class="m-stat-value">{{ stats.modern.done }}<i>/{{ stats.modern.total }}</i></span>
-          <span class="m-stat-label"><AppIcon name="city" size="12" /> 现代</span>
+    <div v-if="locError" class="map-error"><AppIcon name="alert" size="14" /> {{ locError }}</div>
+
+    <!-- ==============================
+         地图 + 列表
+         ============================== -->
+    <div class="map-layout" :class="isMobile ? 'layout-mobile' : 'layout-pc'">
+      <div class="map-stage">
+        <div ref="mapEl" class="map-leaflet" :class="{ 'is-mobile': isMobile }"></div>
+        <div class="map-legend">
+          <span class="legend-item"><i class="legend-dot history"></i> 历史地点</span>
+          <span class="legend-item"><i class="legend-dot modern"></i> 现代地点</span>
+          <span class="legend-item"><i class="legend-dot checked"></i> 已打卡</span>
+          <span v-if="userLocation" class="legend-item"><i class="legend-dot me"></i> 我的位置</span>
         </div>
       </div>
-    </header>
+
+      <aside class="pc-map-side" :aria-label="`地点列表，共 ${sortedLocations.length} 处`">
+        <div class="pc-side-head">
+          <span class="pc-side-title">地点列表</span>
+          <span class="pc-side-count">{{ sortedLocations.length }} 处</span>
+        </div>
+        <div class="pc-side-list">
+          <button
+            v-for="(loc, idx) in sortedLocations"
+            :key="loc.id"
+            class="pc-side-item"
+            :class="{ 'is-checked': hasCheckedIn(loc.id), 'is-active': selectedLoc && selectedLoc.id === loc.id }"
+            @click="openLocation(loc)"
+          >
+            <span class="pc-side-index">{{ idx + 1 }}</span>
+            <span class="pc-side-body">
+              <span class="pc-side-name">{{ loc.name }}</span>
+              <span class="pc-side-meta">
+                <span class="pc-side-era" :class="'era-' + loc.era">{{ ERAS[loc.era].short }}</span>
+                <span v-if="distanceOf(loc) !== null" class="pc-side-distance">{{ formatDistance(distanceOf(loc)) }}</span>
+                <span v-else>{{ loc.location }}</span>
+              </span>
+            </span>
+            <span class="pc-side-status">
+              <AppIcon :name="hasCheckedIn(loc.id) ? 'check' : 'chevronRight'" size="16" />
+            </span>
+          </button>
+        </div>
+      </aside>
+
+    </div>
 
     <!-- ==============================
          推荐地点（算法 / AI）
@@ -55,17 +93,12 @@
       <div class="reco-head">
         <div class="reco-head-left">
           <span class="reco-title">
-            <AppIcon :name="aiMode ? 'sparkles' : 'robot'" size="15" />
+            <AppIcon :name="aiMode ? 'sparkles' : 'compass'" size="15" />
             {{ aiMode ? 'AI 为你推荐' : '为你推荐' }}
           </span>
           <span class="reco-badge">{{ currentUser.name }}</span>
         </div>
         <div class="reco-head-actions">
-          <span
-            v-if="!aiMode"
-            class="reco-formula"
-            title="协同过滤：UserCF 在共同评价过的地点上找口味相近的访客，按其评分偏差加权预测；低秩模型则用隐因子重建评分矩阵。两者冷启动时整项退出，其余权重按比例归一化"
-          >{{ recoFormula }}</span>
           <button
             v-if="!aiMode"
             class="reco-ai-btn"
@@ -76,7 +109,7 @@
             {{ aiLoading ? '生成中' : 'AI 推荐' }}
           </button>
           <button v-else class="reco-ai-btn ghost" @click="exitAIMode">
-            <AppIcon name="arrowLeft" size="14" /> 算法推荐
+            <AppIcon name="arrowLeft" size="14" /> 返回推荐列表
           </button>
         </div>
       </div>
@@ -156,7 +189,10 @@
         </button>
       </div>
 
-      <p v-if="!aiMode && (recoSignals.userCF || recoSignals.latent)" class="reco-foot">
+      <details v-if="!aiMode" class="reco-details">
+        <summary>推荐依据</summary>
+        <p>{{ recoFormula }}</p>
+        <p v-if="recoSignals.userCF || recoSignals.latent" class="reco-foot">
         <span v-if="recoSignals.userCF">
           <AppIcon name="users" size="12" /> UserCF：{{ userCFModel.neighborCount }} 位最近邻居（{{ neighborSummary }}）
         </span>
@@ -164,120 +200,9 @@
         <span v-if="recoSignals.latent">
           <AppIcon name="calculator" size="12" /> 低秩：{{ lowRankModel.userCount }} 位访客 × {{ locations.length }} 个地点，秩 k={{ lowRankModel.rank }}，RMSE {{ lowRankModel.rmse }}
         </span>
-      </p>
+        </p>
+      </details>
     </section>
-
-    <!-- ==============================
-         工具栏（筛选 / 定位 / 排序）
-         ============================== -->
-    <div class="map-toolbar" :class="{ 'is-mobile': isMobile }">
-      <div class="toolbar-filters">
-        <button
-          v-for="f in eraFilters"
-          :key="f.key"
-          class="filter-btn"
-          :class="{ active: activeEra === f.key }"
-          @click="activeEra = f.key"
-        >
-          <span><AppIcon :name="f.icon" size="14" /> {{ f.label }}</span>
-          <span class="filter-count">{{ f.count }}</span>
-        </button>
-      </div>
-      <div class="toolbar-actions">
-        <button
-          class="action-btn"
-          :class="{ active: !!userLocation, busy: locating }"
-          :disabled="locating"
-          @click="locateMe"
-        >
-          <AppIcon :name="locating ? 'clock' : userLocation ? 'navigation' : 'target'" size="14" />
-          {{ locating ? '定位中' : userLocation ? '已定位' : '我的位置' }}
-        </button>
-        <button
-          v-if="userLocation"
-          class="action-btn"
-          :class="{ active: sortMode === 'distance' }"
-          @click="toggleSort"
-        >
-          <AppIcon name="upDown" size="14" /> 距离排序
-        </button>
-        <button class="action-btn" @click="fitAll"><AppIcon name="map" size="14" /> 全部地点</button>
-        <button v-if="can('uploadLocation')" class="action-btn" @click="goPlaces">
-          <AppIcon name="building" size="14" /> 地点管理
-        </button>
-      </div>
-    </div>
-
-    <div v-if="locError" class="map-error"><AppIcon name="alert" size="14" /> {{ locError }}</div>
-
-    <!-- ==============================
-         地图 + 列表
-         ============================== -->
-    <div class="map-layout" :class="isMobile ? 'layout-mobile' : 'layout-pc'">
-      <div class="map-stage">
-        <div ref="mapEl" class="map-leaflet" :class="{ 'is-mobile': isMobile }"></div>
-        <div class="map-legend">
-          <span class="legend-item"><i class="legend-dot history"></i> 历史地点</span>
-          <span class="legend-item"><i class="legend-dot modern"></i> 现代地点</span>
-          <span class="legend-item"><i class="legend-dot checked"></i> 已打卡</span>
-          <span v-if="userLocation" class="legend-item"><i class="legend-dot me"></i> 我的位置</span>
-        </div>
-      </div>
-
-      <!-- PC 侧边列表 -->
-      <aside v-if="!isMobile" class="pc-map-side">
-        <div class="pc-side-head">
-          <span class="pc-side-title">地点列表</span>
-          <span class="pc-side-count">{{ sortedLocations.length }} 处</span>
-        </div>
-        <div class="pc-side-list">
-          <button
-            v-for="(loc, idx) in sortedLocations"
-            :key="loc.id"
-            class="pc-side-item"
-            :class="{ 'is-checked': hasCheckedIn(loc.id), 'is-active': selectedLoc && selectedLoc.id === loc.id }"
-            @click="openLocation(loc)"
-          >
-            <span class="pc-side-index" :style="{ background: hasCheckedIn(loc.id) ? '#4caf50' : loc.color }">{{ idx + 1 }}</span>
-            <span class="pc-side-body">
-              <span class="pc-side-name">{{ loc.name }}</span>
-              <span class="pc-side-meta">
-                <span class="pc-side-era" :class="'era-' + loc.era">{{ ERAS[loc.era].short }}</span>
-                <span v-if="distanceOf(loc) !== null" class="pc-side-distance">{{ formatDistance(distanceOf(loc)) }}</span>
-                <span v-else>{{ loc.location }}</span>
-              </span>
-            </span>
-            <span class="pc-side-status">
-              <AppIcon :name="hasCheckedIn(loc.id) ? 'check' : 'chevronRight'" size="16" />
-            </span>
-          </button>
-        </div>
-      </aside>
-
-      <!-- 移动端列表 -->
-      <div v-else class="m-loc-list">
-        <button
-          v-for="(loc, idx) in sortedLocations"
-          :key="loc.id"
-          class="m-loc-item"
-          :class="{ 'is-checked': hasCheckedIn(loc.id) }"
-          @click="openLocation(loc)"
-        >
-          <span class="m-loc-index" :style="{ background: hasCheckedIn(loc.id) ? '#4caf50' : loc.color }">{{ idx + 1 }}</span>
-          <span class="m-loc-body">
-            <span class="m-loc-name">{{ loc.name }}</span>
-            <span class="m-loc-meta">
-              <span class="m-loc-era" :class="'era-' + loc.era">{{ ERAS[loc.era].short }}</span>
-              <span v-if="distanceOf(loc) !== null" class="m-loc-distance">{{ formatDistance(distanceOf(loc)) }}</span>
-              <span v-else>{{ loc.location }}</span>
-            </span>
-          </span>
-          <span class="m-loc-status" :class="{ 'is-done': hasCheckedIn(loc.id) }">
-            <AppIcon :name="hasCheckedIn(loc.id) ? 'check' : 'chevronRight'" size="15" />
-          </span>
-        </button>
-      </div>
-    </div>
 
     <!-- ==============================
          地点详情弹窗
@@ -285,7 +210,7 @@
     <transition name="fade">
       <div v-if="selectedLoc" class="loc-overlay" @click.self="closeDetail">
         <div class="loc-modal" :class="{ 'loc-modal-mobile': isMobile }">
-          <div class="loc-banner" :style="{ background: `linear-gradient(135deg, ${selectedLoc.color}, #81021f)` }">
+          <div class="loc-banner">
             <div class="loc-banner-top">
               <span class="loc-era-tag"><AppIcon :name="ERAS[selectedLoc.era].icon" size="13" /> {{ ERAS[selectedLoc.era].label }}</span>
               <button class="loc-close" aria-label="关闭地点详情" @click="closeDetail">
@@ -349,7 +274,7 @@
 </template>
 
 <script setup>
-import { ref, computed, watch, onMounted, onBeforeUnmount, nextTick } from 'vue'
+import { ref, computed, watch, onMounted, onActivated, onDeactivated, onBeforeUnmount, nextTick } from 'vue'
 import { useRouter } from 'vue-router'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
@@ -664,25 +589,6 @@ const openByName = (name) => {
   if (loc) openLocation(loc)
 }
 
-// ==============================
-// 打卡进度统计
-// ==============================
-const stats = computed(() => {
-  const all = locations.value
-  const checkedIds = new Set(checkins.value.map(c => c.locationId))
-  const build = (list) => ({
-    total: list.length,
-    done: list.filter(l => checkedIds.has(l.id)).length
-  })
-  return {
-    all: build(all),
-    history: build(all.filter(l => l.era === 'history')),
-    modern: build(all.filter(l => l.era === 'modern'))
-  }
-})
-
-const percent = (item) => (item.total ? (item.done / item.total) * 100 + '%' : '0%')
-
 const selectedStats = computed(() =>
   selectedLoc.value ? getStats(selectedLoc.value.id) : { count: 0, avg: 0, distribution: [] }
 )
@@ -692,7 +598,7 @@ const selectedStats = computed(() =>
 // ==============================
 const buildIcon = (loc, index) => {
   const checked = hasCheckedIn(loc.id)
-  const color = checked ? '#4caf50' : loc.color
+  const color = checked ? '#41705a' : loc.era === 'modern' ? '#5b6065' : '#7F2D2F'
   return L.divIcon({
     className: 'rc-marker-host',
     html: `<div class="rc-marker" style="--c:${color}">
@@ -816,7 +722,7 @@ const doCheckin = () => {
 const goFullDetail = () => {
   const id = selectedLoc.value?.id
   closeDetail()
-  router.push({ path: '/routes', query: { loc: id } })
+  router.push({ path: '/map', query: { view: 'route', loc: id } })
 }
 
 const goPlaces = () => {
@@ -833,8 +739,19 @@ const navUrl = (loc) => {
 // 生命周期与响应式更新
 // ==============================
 onMounted(() => {
-  nextTick(() => initMap())
+  nextTick(() => {
+    initMap()
+    const { loc, ...query } = router.currentRoute.value.query
+    const location = getLocationById(loc)
+    if (location) {
+      openLocation(location)
+      router.replace({ path: '/map', query })
+    }
+  })
 })
+
+onActivated(() => nextTick(() => map?.invalidateSize()))
+onDeactivated(closeDetail)
 
 onBeforeUnmount(() => {
   stopAISteps()
@@ -904,7 +821,7 @@ watch(isMobile, () => {
   width: 44px;
   height: 44px;
   border-radius: 50%;
-  background: linear-gradient(135deg, #ef5654, #81021f);
+  background: var(--jujube);
   color: #fff;
   font-size: 15px;
   font-weight: 800;
@@ -1036,13 +953,6 @@ watch(isMobile, () => {
   border-radius: 9px;
 }
 
-.reco-formula {
-  font-size: 10.5px;
-  color: #7d87b8;
-  font-weight: 600;
-  cursor: help;
-}
-
 .reco-foot {
   margin: 10px 0 0;
   padding: 8px 12px;
@@ -1137,12 +1047,6 @@ watch(isMobile, () => {
   font-size: 13px;
   font-weight: 800;
   color: #283593;
-}
-
-.ai-loading-sub {
-  font-size: 11px;
-  color: #8b93bd;
-  font-weight: 600;
 }
 
 .ai-steps {
@@ -1649,107 +1553,10 @@ watch(isMobile, () => {
   display: inline-block;
 }
 
-.legend-dot.history { background: #b8860b; }
-.legend-dot.modern { background: #ef5654; }
-.legend-dot.checked { background: #4caf50; }
+.legend-dot.history { background: var(--jujube); }
+.legend-dot.modern { background: #5b6065; }
+.legend-dot.checked { background: #41705a; }
 .legend-dot.me { background: #1976d2; }
-
-/* ==============================
-   头部
-   ============================== */
-.pc-map-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 32px;
-  flex-wrap: wrap;
-  background: linear-gradient(135deg, #feeee1 0%, #fbe7dc 100%);
-  border-radius: 24px;
-  padding: 30px 34px;
-}
-
-.pc-header-text {
-  flex: 1;
-  min-width: 260px;
-}
-
-.pc-header-badge {
-  display: inline-block;
-  padding: 7px 18px;
-  background: #fff;
-  border: 2px solid #ef5654;
-  color: #ef5654;
-  border-radius: 50px;
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 1px;
-  margin-bottom: 14px;
-}
-
-.pc-header-title {
-  font-size: clamp(20px, 2.4vw, 30px);
-  color: #32181f;
-  margin: 0 0 10px 0;
-  font-weight: 800;
-  line-height: 1.3;
-}
-
-.pc-header-desc {
-  font-size: 14px;
-  color: #79636a;
-  margin: 0;
-  line-height: 1.7;
-  max-width: 540px;
-}
-
-.pc-header-stats {
-  display: flex;
-  gap: 14px;
-  flex-shrink: 0;
-}
-
-.pc-stat-card {
-  background: #fff;
-  border-radius: 16px;
-  padding: 16px 20px;
-  min-width: 116px;
-  box-shadow: 0 4px 18px rgba(211, 47, 47, 0.1);
-}
-
-.pc-stat-value {
-  font-size: 26px;
-  font-weight: 800;
-  color: #ef5654;
-  line-height: 1;
-}
-
-.pc-stat-total {
-  font-size: 14px;
-  color: #b6a6a9;
-  font-weight: 600;
-}
-
-.pc-stat-label {
-  font-size: 12px;
-  color: #79636a;
-  margin: 6px 0 8px;
-  font-weight: 600;
-}
-
-.pc-stat-bar {
-  height: 5px;
-  background: #f0f3f7;
-  border-radius: 4px;
-  overflow: hidden;
-}
-
-.pc-stat-bar span {
-  display: block;
-  height: 100%;
-  background: linear-gradient(90deg, #ef5654, #ef5654);
-  border-radius: 4px;
-  transition: width 0.5s ease;
-}
 
 /* PC 侧边列表 */
 .pc-map-side {
@@ -1900,187 +1707,13 @@ watch(isMobile, () => {
   color: #4caf50;
 }
 
-/* ==============================
-   移动端
-   ============================== */
-.m-map-header {
-  background: linear-gradient(160deg, #feeee1 0%, #fbe7dc 60%, #fbe9df 100%);
-  border-radius: 18px;
-  padding: 18px 16px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  box-shadow: 0 4px 20px rgba(211, 47, 47, 0.06);
-}
-
-.m-header-badge {
-  align-self: flex-start;
-  padding: 5px 13px;
-  background: rgba(255, 255, 255, 0.9);
-  border: 1.5px solid rgba(211, 47, 47, 0.15);
-  color: #ef5654;
-  border-radius: 50px;
-  font-size: clamp(10px, 2.5vw, 12px);
-  font-weight: 700;
-}
-
-.m-header-title {
-  font-size: clamp(18px, 5vw, 23px);
-  color: #32181f;
-  margin: 0;
-  font-weight: 800;
-  line-height: 1.25;
-  word-break: break-word;
-}
-
-.m-header-desc {
-  font-size: clamp(11px, 3vw, 13px);
-  color: #9a858a;
-  margin: 0;
-  line-height: 1.6;
-}
-
-.m-header-stats {
-  display: flex;
-  gap: 8px;
-  margin-top: 4px;
-}
-
-.m-stat {
-  flex: 1;
-  background: rgba(255, 255, 255, 0.88);
-  border-radius: 12px;
-  padding: 9px 6px;
-  text-align: center;
-  box-shadow: 0 2px 10px rgba(211, 47, 47, 0.06);
-}
-
-.m-stat-value {
-  display: block;
-  font-size: clamp(16px, 4.4vw, 20px);
-  font-weight: 800;
-  color: #ef5654;
-  line-height: 1.1;
-}
-
-.m-stat-value i {
-  font-size: clamp(10px, 2.8vw, 12px);
-  color: #b6a6a9;
-  font-style: normal;
-  font-weight: 600;
-}
-
-.m-stat-label {
-  display: block;
-  font-size: clamp(9px, 2.4vw, 11px);
-  color: #9a858a;
-  margin-top: 3px;
-  font-weight: 600;
-}
-
-.m-loc-list {
-  display: flex;
-  flex-direction: column;
-  gap: 9px;
-}
-
-.m-loc-item {
-  display: flex;
-  align-items: center;
-  gap: 11px;
-  padding: 12px 13px;
-  background: rgba(255, 255, 255, 0.92);
-  border: 1.5px solid rgba(211, 47, 47, 0.06);
-  border-radius: 14px;
-  cursor: pointer;
-  text-align: left;
-  font-family: inherit;
-  transition: all 0.2s ease;
-  width: 100%;
-  box-shadow: 0 2px 12px rgba(26, 35, 50, 0.04);
-}
-
-.m-loc-item:active {
-  transform: scale(0.985);
-  border-color: rgba(211, 47, 47, 0.16);
-}
-
-.m-loc-item.is-checked {
-  background: rgba(76, 175, 80, 0.05);
-  border-color: rgba(76, 175, 80, 0.16);
-}
-
-.m-loc-index {
-  width: 30px;
-  height: 30px;
-  min-width: 30px;
-  border-radius: 9px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: #fff;
-  font-size: clamp(12px, 3.2vw, 14px);
-  font-weight: 800;
-}
-
-.m-loc-body {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-}
-
-.m-loc-name {
-  font-size: clamp(12px, 3.4vw, 14px);
-  font-weight: 700;
-  color: #32181f;
-  word-break: break-word;
-  line-height: 1.35;
-}
-
-.m-loc-meta {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  font-size: clamp(10px, 2.6vw, 11px);
-  color: #9a858a;
-  word-break: break-word;
-}
-
-.m-loc-era {
-  padding: 1px 5px;
-  border-radius: 5px;
-  font-size: clamp(8.5px, 2.2vw, 10px);
-  font-weight: 700;
-  flex-shrink: 0;
-}
-
-.m-loc-era.era-history {
-  background: rgba(184, 134, 11, 0.14);
-  color: #96700c;
-}
-
-.m-loc-era.era-modern {
-  background: rgba(211, 47, 47, 0.1);
-  color: #81021f;
-}
-
-.m-loc-distance {
-  color: #1976d2;
-  font-weight: 700;
-}
-
-.m-loc-status {
-  flex-shrink: 0;
-  font-size: 15px;
-  font-weight: 800;
-  color: #c9d1db;
-}
-
-.m-loc-status.is-done {
-  color: #4caf50;
-}
+.layout-mobile .pc-map-side { position:static; min-width:0; padding:14px; }
+:root #app .map-page .layout-mobile .pc-map-side { overflow:visible; }
+:root #app .map-page .layout-mobile .pc-side-head { position:sticky; top:calc(60px + env(safe-area-inset-top,0px)); z-index:8; margin:-14px -14px 10px; padding:12px 14px; background:var(--paper); border-bottom:1px solid var(--line); }
+:root #app .map-page .layout-mobile .pc-side-list { max-height: none; overflow: visible; }
+.layout-mobile .pc-side-item { flex-shrink:0; gap:9px; padding:10px 8px; }
+:root #app .map-page .layout-mobile .pc-side-list { gap:5px; }
+:root #app .map-page .layout-mobile .pc-side-meta { flex-wrap:wrap; line-height:1.45; }
 
 /* ==============================
    地点详情弹窗
@@ -2393,22 +2026,6 @@ watch(isMobile, () => {
 }
 
 /* 统一视觉语言 */
-.pc-map-header,
-.m-map-header {
-  position: relative;
-  overflow: hidden;
-  border: 1px solid rgba(150, 47, 63, 0.09);
-  background:
-    radial-gradient(circle at 92% 10%, rgba(255, 255, 255, 0.9) 0 7%, transparent 7.3%),
-    radial-gradient(circle at 80% 20%, rgba(197, 34, 55, 0.08), transparent 25%),
-    linear-gradient(135deg, #fef5ea 0%, #fcefe5 55%, #f1d4c8 100%);
-  box-shadow: 0 16px 42px rgba(101, 35, 48, 0.07);
-}
-
-.pc-map-header {
-  border-radius: 26px;
-  padding: 32px 36px;
-}
 
 .pc-header-badge,
 .m-header-badge {
@@ -2427,7 +2044,6 @@ watch(isMobile, () => {
   color: #746469;
 }
 
-.pc-stat-card,
 .m-stat {
   border: 1px solid rgba(143, 61, 76, 0.08);
   box-shadow: 0 8px 22px rgba(52, 33, 39, 0.055);
@@ -2493,8 +2109,7 @@ watch(isMobile, () => {
   box-shadow: 0 16px 38px rgba(43, 34, 39, 0.1);
 }
 
-.pc-map-side,
-.m-loc-item {
+.pc-map-side {
   border-color: rgba(139, 62, 76, 0.09);
   box-shadow: 0 8px 24px rgba(45, 32, 37, 0.055);
 }
@@ -2520,21 +2135,5 @@ watch(isMobile, () => {
     padding-top: 15px;
   }
 
-  .m-map-header {
-    padding: 20px 17px 17px;
-    border-radius: 23px;
-  }
-
-  .m-header-title {
-    font-size: clamp(21px, 5.8vw, 26px);
-  }
-
-  .m-stat {
-    border-radius: 14px;
-  }
-
-  .m-loc-item {
-    border-radius: 16px;
-  }
 }
 </style>

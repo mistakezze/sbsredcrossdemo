@@ -15,7 +15,7 @@
  * 隐向量，再用重建矩阵为当前访客预测他还没到访过的地点的偏好分。
  */
 
-import { buildPreferenceMatrix } from './preferenceMatrix'
+import { buildPreferenceMatrix } from './preferenceMatrix.js'
 
 const UNAVAILABLE = Object.freeze({
   available: false,

@@ -1,7 +1,7 @@
 <template>
   <div class="role-switcher" :class="{ 'is-mobile': isMobile }">
-    <button class="role-trigger" :title="'当前身份：' + currentUser.name" @click="toggle">
-      <span class="trigger-avatar" :style="{ background: currentUser.color }">
+    <button class="role-trigger" :aria-expanded="open" aria-label="切换身份" :title="'当前身份：' + currentUser.name" @click="toggle">
+      <span class="trigger-avatar">
         <AppIcon :name="currentUser.icon" size="16" />
       </span>
       <span v-if="!isMobile" class="trigger-text">
@@ -10,7 +10,7 @@
           <AppIcon name="starFill" size="10" /> {{ currentUser.starLevel }}
         </span>
       </span>
-      <span v-if="!isMobile" class="trigger-caret" :class="{ open }">▾</span>
+      <span v-if="!isMobile" class="trigger-caret" :class="{ open }"><AppIcon name="chevronDown" size="14" /></span>
     </button>
 
     <Teleport to="#overlay-root">

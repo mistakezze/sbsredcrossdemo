@@ -77,5 +77,7 @@ export const haversineKm = (lat1, lng1, lat2, lng2) => {
   const a =
     Math.sin(dLat / 2) ** 2 +
     Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2
-  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a))
+  // Rounding at antipodal points can put a just outside the unit interval.
+  const bounded = Math.max(0, Math.min(1, a))
+  return R * 2 * Math.atan2(Math.sqrt(bounded), Math.sqrt(1 - bounded))
 }

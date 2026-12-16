@@ -1,489 +1,364 @@
-/* =========================================================
-   Unified experience layer
-   Shared headers, surfaces, controls and form materials.
-   ========================================================= */
-
 :root {
-  --ui-header-radius: 28px;
-  --ui-card-radius: 20px;
-  --ui-control-radius: 12px;
-  --ui-header-border: rgba(129, 2, 31, 0.1);
-  --ui-card-border: rgba(129, 2, 31, 0.095);
-  --ui-card-shadow:
-    0 1px 2px rgba(74, 2, 20, 0.03),
-    0 12px 32px rgba(74, 2, 20, 0.065);
-  --ui-header-shadow:
-    0 1px 2px rgba(74, 2, 20, 0.035),
-    0 18px 46px rgba(74, 2, 20, 0.085);
+  --brand-red: #bc3628;
+  --jujube: #963126;
+  --coffee: #eccca5;
+  --silver: #978b7d;
+  --wine-shade: #62201c;
+  --on-wine: #fffaf0;
+  --on-wine-muted: #f7dfc7;
+  --canvas: #f8f6f0;
+  --paper: #fffdf8;
+  --soft: #f3ecdf;
+  --ink: #292720;
+  --muted: #695f54;
+  --line: rgb(94 71 45 / 17%);
+  --accent: #a23223;
+  --action: var(--jujube);
+  --tint: #f8e6d9;
+  --shadow: 0 3px 12px rgb(68 43 19 / 4%);
+  --ui-header-radius: 14px;
+  --ui-card-radius: 12px;
+  --ui-control-radius: 8px;
+  --serif: Georgia, 'Noto Serif SC', 'Songti SC', 'STSong', SimSun, serif;
+  --ease-out: cubic-bezier(.2,.75,.25,1);
+}
+:root[data-theme="dark"] {
+  --canvas: #21191a;
+  --paper: #312426;
+  --soft: #423134;
+  --ink: #fff2e3;
+  --muted: #d5c4b9;
+  --line: rgb(212 185 163 / 20%);
+  --accent: #efc7ac;
+  --tint: #513536;
+}
+:root[data-theme], :root {
+  --apple-bg: var(--canvas);
+  --apple-material: var(--paper);
+  --rc-red: var(--jujube);
+  --rc-red-deep: var(--accent);
+  --rc-red-soft: var(--tint);
+  --rc-line: var(--line);
+  --rc-cream: var(--canvas);
+  --apple-ink: var(--ink);
+  --apple-secondary: var(--muted);
+  --apple-tertiary: var(--muted);
+  --apple-surface: var(--paper);
+  --apple-surface-solid: var(--paper);
+  --apple-separator: var(--line);
+  --apple-red: var(--action);
+  --apple-red-deep: var(--accent);
+  --apple-fill: var(--soft);
+  --apple-shadow: var(--shadow);
+  --rc-ink: var(--ink);
+  --rc-surface: var(--paper);
+  --rc-muted: var(--muted);
+  --rc-canvas: var(--canvas);
+  --ui-header-border: var(--line);
+  --ui-card-border: var(--line);
+  --ui-card-shadow: var(--shadow);
+  --ui-header-shadow: none;
+}
+html:root body, :root body #app, :root #app .app-container {
+  background: var(--canvas);
+  color: var(--ink);
+  font-family: Inter, "Segoe UI", "PingFang SC", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+  font-variant-numeric: tabular-nums;
+  overflow-x: clip;
+}
+:root #app :is(button,input,textarea,select,table) { font-variant-numeric: tabular-nums; }
+:root #app :is(a,button,input,textarea,summary):focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+:root #app .app-container .role-switcher .role-trigger {
+  display: flex; align-items: center; gap: 8px; background: none; padding: 0;
+  border: none; box-shadow: none; color: var(--ink); min-height: 40px;
+}
+:root #app .role-trigger .trigger-avatar { background: var(--tint); color: var(--accent); width: 34px; height: 34px; border-radius: 50%; box-shadow: none; }
+:root #app .role-trigger :is(.trigger-name,.trigger-caret) { color: var(--ink); font-size: 14px; }
+@media (max-width: 1000px) {
+  :root #app .role-trigger :is(.trigger-text,.trigger-caret) { display: none; }
 }
 
-/* Align the first content row of every main page. */
-#app .map-page,
-#app .act-page,
-#app .routes-page,
-#app .checkins,
-#app .places-page,
-#app .museum-page {
-  padding-top: 8px;
+/* Main page headings */
+:root #app .main-content :is(.map-page,.routes-page,.museum-page,.act-page,.checkins,.places-page) {
+  padding-block: 0;
+  gap: 16px;
 }
-
-/* Shared page-header geometry and material. */
-#app .pc-map-header,
-#app .pc-act-header,
-#app .pc-places-header,
-#app .routes-page .pc-page-header,
-#app .checkins .pc-page-header {
-  display: flex;
-  align-items: center;
-  gap: 30px;
-  min-height: 210px;
-  padding: 30px 34px;
-  overflow: hidden;
+:root #app .main-content :is(.pc-act-header,.pc-places-header,.checkins .pc-page-header,.m-page-header,.m-act-header,.m-places-header,.museum-hero) {
+  min-height: 0;
+  padding: 0;
+  background: none;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
   text-align: left;
-  border: 1px solid var(--ui-header-border);
-  border-radius: var(--ui-header-radius);
-  background:
-    radial-gradient(circle at 94% 2%, rgba(239, 86, 84, 0.22), transparent 36%),
-    radial-gradient(circle at 8% 112%, rgba(129, 2, 31, 0.07), transparent 34%),
-    linear-gradient(135deg, rgba(255, 251, 246, 0.98), rgba(251, 232, 221, 0.93));
-  box-shadow: var(--ui-header-shadow);
+  color: var(--ink);
+  gap: 16px;
 }
-
-#app .pc-map-header > .pc-header-text,
-#app .pc-act-header > .pc-header-text,
-#app .pc-places-header > .pc-header-text,
-#app .routes-page .pc-page-header > *,
-#app .checkins .pc-page-header > * {
-  position: relative;
-  z-index: 1;
-}
-
-#app .pc-map-header .pc-header-title,
-#app .pc-act-header .pc-header-title,
-#app .pc-places-header .pc-header-title,
-#app .pc-page-header .pc-page-title {
-  margin-bottom: 10px;
-  color: var(--apple-ink);
-  font-size: clamp(34px, 3.25vw, 44px);
-  font-weight: 750;
-  line-height: 1.13;
-  letter-spacing: -0.04em;
-}
-
-#app .pc-map-header .pc-header-desc,
-#app .pc-act-header .pc-header-desc,
-#app .pc-places-header .pc-header-desc,
-#app .pc-page-header .pc-page-subtitle,
-#app .pc-page-header .pc-page-desc {
-  max-width: 680px;
-  color: var(--apple-secondary);
-  font-size: 13px;
-  line-height: 1.7;
-}
-
-/* Routes now follows the same left-aligned header rhythm as other pages. */
-#app .routes-page .pc-page-header {
-  align-items: flex-start;
-  justify-content: center;
-  padding-right: 34%;
-  flex-direction: column;
-}
-
-#app .routes-page .pc-page-header::after {
-  content: '';
-  position: absolute;
-  top: 50%;
-  right: 8%;
-  width: 150px;
-  height: 150px;
-  opacity: 0.9;
-  border: 1px solid rgba(129, 2, 31, 0.1);
-  border-radius: 50%;
-  background: linear-gradient(135deg, rgba(239, 86, 84, 0.08), rgba(239, 86, 84, 0.015));
-  box-shadow:
-    0 0 0 28px rgba(239, 86, 84, 0.025),
-    0 0 0 62px rgba(129, 2, 31, 0.018);
-  transform: translateY(-50%);
-  pointer-events: none;
-}
-
-#app .routes-page .pc-page-badge {
-  margin-inline: 0;
-}
-
-#app .pc-header-badge,
-#app .pc-page-badge,
-#app .pc-page-tag {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  width: fit-content;
-  padding: 7px 12px;
-  color: var(--apple-red-deep);
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.075em;
-  border: 1px solid rgba(129, 2, 31, 0.075);
-  border-radius: 999px;
-  background: rgba(255, 250, 244, 0.72);
-  box-shadow: 0 4px 12px rgba(74, 2, 20, 0.045);
-}
-
-/* Metric blocks use one surface treatment. */
-#app .pc-stat-card,
-#app .pc-stat,
-#app .pc-journey-summary {
-  min-width: 88px;
-  padding: 13px 15px;
-  border: 1px solid rgba(129, 2, 31, 0.075);
-  border-radius: 16px;
-  background: rgba(255, 252, 247, 0.76);
-  box-shadow:
-    0 1px 1px rgba(255, 255, 255, 0.72) inset,
-    0 6px 18px rgba(74, 2, 20, 0.045);
-}
-
-#app .pc-stat-card,
-#app .pc-stat {
-  text-align: center;
-}
-
-/* Segmented controls and filters share one compact control language. */
-#app .routes-page .pc-tabs-wrap {
+:root #app .main-content :is(.pc-act-header,.pc-places-header,.checkins .pc-page-header) {
   display: flex;
-  justify-content: flex-start;
-  margin: 22px 0 16px;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
 }
-
-#app .routes-page .pc-tabs {
-  width: auto;
+:root #app .main-content :is(.pc-page-header,.m-page-header,.m-act-header,.pc-act-header,.museum-hero,.pc-empty-state,.m-empty-state)::before,
+:root #app .main-content :is(.pc-page-header,.m-page-header,.m-act-header,.pc-act-header,.museum-hero,.pc-empty-state,.m-empty-state)::after { content: none; }
+:root #app .main-content :is(.pc-header-title,.pc-page-title,.m-header-title,.m-page-title,.museum-hero h1) {
+  margin: 0;
+  font-size: clamp(26px,3vw,34px);
+  line-height: 1.3;
+  color: var(--ink);
+  background: none;
+  -webkit-text-fill-color: currentColor;
+  letter-spacing: normal;
+  text-shadow: none;
 }
-
-#app .pc-tabs,
-#app .mobile-tabs,
-#app .places-filters,
-#app .admin-review-filters,
-#app .admin-rating-filters {
-  border: 1px solid var(--ui-card-border);
-  border-radius: 15px;
-  background: rgba(129, 2, 31, 0.045);
+:root #app .main-content :is(.pc-header-desc,.pc-page-desc,.m-header-desc,.m-page-desc,.museum-intro) {
+  color: var(--muted);
+  margin: 8px 0 0;
+  font-size: 14px;
+  line-height: 1.75;
+  max-width: 54em;
+}
+:root #app .main-content :is(.pc-header-stats,.m-header-stats,.museum-stats,.pc-journey-summary,.act-filters,.map-toolbar,.museum-hall-switch,.museum-topic-nav) {
+  gap: 16px;
+  background: none;
+  border: 0;
+  padding: 0;
   box-shadow: none;
 }
-
-#app .filter-chip,
-#app .filter-btn,
-#app .action-btn,
-#app .pc-tab-btn,
-#app .mobile-tab-btn,
-#app .admin-filter-btn {
-  min-height: 34px;
-  border-radius: 999px;
-  font-size: 11px;
-  font-weight: 600;
+:root #app .main-content :is(.pc-stat,.m-stat,.pc-stat-card,.museum-stat) {
+  padding: 0 16px 0 0; background: none; border: none; box-shadow: none; min-width: 0;
+}
+:root #app .main-content :is(.pc-stat-num,.m-stat-num,.museum-stat strong,.pc-journey-copy strong) {
+  color: var(--ink); font-weight: 650; font-size: 23px;
+}
+:root #app .main-content :is(.pc-stat-label,.m-stat-label,.museum-stat span,.pc-journey-copy span,.m-hero-meta,.m-hero-meta strong) {
+  color: var(--muted); font-size: 13px;
 }
 
-/* All content modules share the same card material. */
-#app .reco-section,
-#app .activity-review-strip,
-#app .activity-filter-panel {
-  border: 1px solid var(--ui-card-border);
-  border-radius: var(--ui-card-radius);
-  background:
-    radial-gradient(circle at 96% 0%, rgba(239, 86, 84, 0.1), transparent 26%),
-    var(--apple-surface);
-  box-shadow: var(--ui-card-shadow);
+/* Buttons, surfaces and filters */
+:root #app .main-content :is(.reco-section,.activity-review-strip,.activity-filter-panel,.pc-empty-state,.m-empty-state,.museum-content,.act-card,.place-card,.admin-card,.route-package-stop,.route-ai-panel,.m-loc-item) {
+  border: 0; border-radius: var(--ui-card-radius); box-shadow: none; background: var(--paper); color: var(--ink);
+}
+:root #app .main-content :is(.reco-section,.museum-content,.route-ai-panel) { padding: 24px; margin: 0; }
+:root #app .main-content :is(.filter-chip,.action-btn,.filter-btn,.admin-filter-btn,.museum-topic-button,.pc-empty-secondary,.m-empty-secondary) {
+  padding: 8px 16px; border-radius: var(--ui-control-radius); box-shadow: none;
+  font-size: 14px; min-height: 40px; font-weight: 500; background: var(--paper); color: var(--muted); border: 0;
+}
+:root #app .main-content :is(.filter-chip,.filter-btn,.action-btn,.museum-topic-button,.admin-filter-btn):is(.active,:hover) {
+  background: var(--tint); color: var(--accent); font-weight: 600; transform: none;
+}
+:root #app .main-content :is(.filter-btn,.filter-chip) .filter-count { font-size: 12px; color: inherit; background: none; padding: 0; }
+:root #app .main-content :is(.pc-btn-publish,.m-btn-publish,.pc-btn-upload,.m-btn-upload,.pc-empty-btn,.m-empty-btn,.review-submit,.btn-enroll,.btn-checkin,.loc-btn-checkin,.btn-submit,.btn-confirm:not(.reject),.nf-btn,.note-btn.save,.m-note-btn.save,.pc-btn-ask-submit,.mobile-btn-ask-submit,.reco-ai-btn) {
+  border: 0; background: var(--action); color: var(--on-wine);
+  border-radius: var(--ui-control-radius); box-shadow: none; min-height: 40px; font-size: 14px;
+}
+:root #app .main-content :is(.pc-empty-btn,.m-empty-btn,.reco-ai-btn,.pc-btn-ask-submit,.mobile-btn-ask-submit):enabled:hover { filter: brightness(.9); }
+:root #app .main-content :is(.field-input,.field-textarea,.review-textarea,.note-input,.m-note-input,.pc-ask-textarea,.mobile-ask-textarea) {
+  color: var(--ink); background: var(--paper); border: 1px solid var(--line); border-radius: 8px; font-size: 15px; box-shadow: none;
+}
+:root #app .main-content :is(.pc-empty-state,.m-empty-state) { padding: 48px 16px; min-height: 0; margin: 24px 0 0; }
+:root #app .main-content :is(.m-empty-title,.pc-empty-title) { font-size: 22px; color: var(--ink); }
+:root #app .main-content :is(.m-empty-desc,.pc-empty-desc) { color: var(--muted); font-size: 14px; margin: 8px auto 24px; }
+
+/* Map, walking route and planner */
+:root #app .map-page .map-layout.layout-pc {
+  grid-template-columns: minmax(0,1fr) clamp(300px,30vw,376px);
+  gap: 16px;
+}
+:root #app .map-page .map-leaflet { border: none; box-shadow: none; border-radius: 16px; }
+:root #app .map-page .pc-map-side { background: var(--paper); border-radius: 16px; border: 0; box-shadow: none; padding: 16px; }
+:root #app .map-page .pc-side-head { padding: 0 0 16px; margin: 0; }
+:root #app .map-page .pc-side-list { gap: 0; max-height: 488px; }
+:root #app .map-page .pc-side-item {
+  flex-shrink: 0; padding: 16px 4px; gap: 8px; border: 0; border-bottom: 1px solid var(--line);
+  border-radius: 0; background: none; box-shadow: none;
+}
+:root #app .map-page .pc-side-item:is(:hover,:focus-visible) { background: var(--soft); }
+:root #app .map-page :is(.pc-side-name,.m-loc-name) { color: var(--ink); font-size: 14px; line-height: 1.6; }
+:root #app .map-page :is(.pc-side-meta,.pc-side-count,.pc-side-era,.m-loc-meta) {
+  color: var(--muted); background: transparent; font-size: 12px;
+}
+:root #app .map-page :is(.pc-side-index,.m-loc-index) { background: var(--soft); color: var(--accent); font-size: 13px; }
+:root #app .map-page .is-checked .pc-side-index { color: var(--ink); }
+:root #app .main-content .route-package {
+  background: none; border: 0; padding: 0; margin: 0; box-shadow: none; border-radius: 0; overflow: visible;
+}
+#app .route-package-head { gap: 8px; padding: 0 0 16px; align-items: flex-start; }
+:root #app .route-package-heading h2 { font-size: 22px; margin: 0 0 8px; color: var(--ink); }
+#app .route-package-heading p { font-size: 14px; color: var(--muted); }
+:root #app .main-content .route-package-metrics span {
+  padding: 0; font-size: 14px; white-space: nowrap; color: var(--muted); border: 0; background: none;
+}
+:root #app .main-content .route-package-index { background: var(--tint); color: var(--accent); box-shadow: none; }
+:root #app .main-content :is(.route-package-place,.route-package-desc,.route-package-status) { font-size: 13px; color: var(--muted); }
+:root #app .main-content :is(.route-package-stop,.act-card,.m-loc-item):hover { box-shadow: var(--shadow); }
+#app .route-ai-panel .route-ai-section-head { margin: 0 0 16px; }
+#app .route-ai-panel .route-ai-section-head > div > span { font-size: 19px; color: var(--ink); }
+#app .route-ai-panel .route-ai-section-head small { font-size: 13px; color: var(--muted); }
+:root #app .main-content .route-ai-panel :is(.mobile-preset-item,.pc-preset-item,.route-ai-composer) {
+  padding: 16px; background: var(--canvas); border: 0; border-radius: 12px; box-shadow: none;
+}
+:root #app .main-content .route-ai-panel :is(.mobile-preset-item,.pc-preset-item):is(.selected,:hover) { background: var(--tint); }
+:root #app .route-ai-panel :is(.pc-preset-icon,.mobile-preset-icon,.pc-ask-emoji,.route-ai-composer-icon) {
+  background: none; color: var(--accent); box-shadow: none; border: 0;
+}
+:root #app .main-content .route-ai-panel :is(.pc-preset-label,.mobile-preset-label,.route-ai-composer-title strong,.route-ai-mobile-composer-title) { color: var(--ink); font-size: 15px; }
+:root #app .main-content :is(.pc-preset-hint,.mobile-preset-hint,.route-ai-composer-title small,.route-ai-composer-note,.mobile-custom-ask-label small) { color: var(--muted); font-size: 13px; }
+
+/* Museum and recommendations */
+#app .museum-page .museum-hero { display: block; }
+#app .museum-page .museum-stats { margin-top: 16px; display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); }
+:root #app .museum-page .museum-hall-button {
+  padding: 16px; background: var(--paper); box-shadow: none;
+  border-radius: 12px; border: none; color: var(--muted);
+}
+:root #app .museum-page .museum-hall-button.active { box-shadow: inset 0 -2px var(--accent); color: var(--accent); }
+:root #app .museum-page .museum-hall-icon { background: none; color: inherit; width: 24px; }
+#app .museum-page .museum-hall-copy strong { font-size: 16px; }
+#app .museum-page .museum-hall-copy small { font-size: 12px; }
+#app .museum-page .museum-topic-nav { gap: 8px; flex-wrap: wrap; }
+#app .museum-page .museum-section-kicker { font-size: 12px; color: var(--accent); }
+:root #app .museum-page .museum-content h2 { font-size: 22px; margin-top: 8px; }
+#app .museum-page .museum-content h3 { font-size: 16px; }
+#app .museum-page .museum-content p { font-size: 14px; line-height: 1.8; }
+#app .museum-page .museum-content :is(.museum-person-card,.museum-timeline-card,.museum-metric,.museum-artifact-card) {
+  padding: 16px; background: var(--canvas); border: 0; border-radius: 12px; box-shadow: none;
+}
+#app .reco-details { margin-top: 16px; color: var(--muted); font-size: 13px; }
+#app .reco-details summary { cursor: pointer; width: fit-content; }
+#app .reco-details p { margin-top: 8px; font-size: 13px; color: inherit; }
+#app .reco-section .reco-title { font-size: 18px; color: var(--ink); }
+#app .reco-section .reco-head { margin-bottom: 16px; }
+#app .reco-section .reco-list { gap: 16px; }
+:root #app .reco-section .reco-card { background: var(--canvas); border-radius: 12px; padding: 16px; border: none; box-shadow: none; }
+:root #app .reco-section .reco-card:hover { background: var(--soft); transform: none; }
+:root #app .main-content :is(.act-type,.reco-type,.reco-score,.reco-reason,.reco-badge,.mobile-preset-tag,.pc-preset-tag) {
+  color: var(--muted); font-size: 12px; background: var(--soft); border-radius: 6px; box-shadow: none;
+}
+#app .main-content :is(.reco-name,.act-title) { color: var(--ink); font-size: 16px; }
+#app .main-content :is(.reco-venue,.reco-when,.reco-seats,.act-meta-item,.act-desc) { font-size: 13px; color: var(--muted); }
+#app .act-page .act-card-body { padding: 16px; }
+#app .act-page .act-card.is-ended { opacity: 1; }
+#app .act-page .act-filters { flex-wrap: wrap; }
+@media (max-width: 767px) {
+  :root #app .main-content :is(.reco-section,.museum-content,.route-ai-panel) { padding: 16px; }
+  :root #app .main-content :is(.museum-hall-switch,.map-toolbar,.museum-stats,.m-header-stats) { gap: 8px; }
+  :root #app .museum-page .museum-stats { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  :root #app .museum-page .museum-hall-button { padding: 8px; gap: 8px; }
+  #app .museum-page .museum-hall-copy strong { font-size: 14px; }
+  #app .museum-page .museum-hall-copy small { font-size: 11px; }
+  :root #app .main-content :is(.filter-chip,.filter-btn,.action-btn,.museum-topic-button) { padding: 8px; gap: 4px; font-size: 13px; }
+  #app .map-page .toolbar-filters { gap: 4px; flex-wrap: wrap; }
+  #app .map-page .filter-btn { flex: 1 0 auto; justify-content: center; }
+  #app .map-page .filter-btn svg { display: none; }
+  #app .map-page .map-leaflet.is-mobile { height: clamp(300px,44dvh,440px); }
+  #app .map-page .m-loc-list { max-height: 360px; overflow-y: auto; }
+  #app .map-page .m-loc-item { flex-shrink: 0; }
+  #app .route-ai-section-head > div { display: grid; gap: 4px; }
+  #app .route-ai-panel .route-ai-section-head small { display: block; }
+}
+:root #app .checkins :is(.pc-page-header,.m-page-header) { margin-bottom: 0; }
+:root #app .main-content .route-ai-composer :is(.pc-btn-ask-submit,.mobile-btn-ask-submit):disabled {
+  color: var(--muted); background: var(--soft); box-shadow: none; cursor: not-allowed;
+}
+:root #app .main-content .route-ai-composer :is(.pc-ask-textarea,.mobile-ask-textarea)::placeholder { color: var(--muted); }
+:root #app .main-content .route-ai-composer :is(.pc-ask-textarea,.mobile-ask-textarea):focus { outline: 2px solid var(--accent); }
+:root #app .main-content .route-ai-section-head small { color: var(--muted); }
+:root #app .museum-page .museum-timeline-year { color: var(--accent); font-size: 13px; }
+:root #app .main-content .route-package .route-package-head { gap: 8px; padding-bottom: 16px; }
+@media(max-width: 767px) {
+  :root #app .main-content .route-package .route-package-head { flex-direction: column; align-items: start; }
+  :root #app .main-content .museum-hall-button > svg { display: none; }
+  :root #app .main-content .museum-stat { padding: 0; }
+  :root #app .main-content .museum-stat span { font-size: 12px; }
 }
 
-#app .reco-card,
-#app .act-card,
-#app .pc-loc-card,
-#app .place-card,
-#app .pc-timeline-card,
-#app .pc-fact-card,
-#app .pc-figure-card,
-#app .pc-location-card,
-#app .admin-card {
-  border-color: var(--ui-card-border);
-  border-radius: var(--ui-card-radius);
-  box-shadow: var(--ui-card-shadow);
+/* Page headings on the deep red surface */
+:root #app .main-content :is(.pc-act-header,.pc-places-header,.checkins .pc-page-header,.m-page-header,.m-act-header,.m-places-header,.museum-hero,.journey-header) {
+  padding: 24px 32px;
+  background: linear-gradient(110deg, #772821, #a63b2c);
+  color: var(--on-wine);
+  border-radius: var(--ui-header-radius);
+  margin-block: 0;
 }
-
-#app .reco-card:hover,
-#app .act-card:hover,
-#app .pc-loc-card:hover,
-#app .place-card:hover,
-#app .admin-card:hover {
-  transform: translateY(-2px);
-  border-color: rgba(129, 2, 31, 0.16);
-  box-shadow:
-    0 2px 5px rgba(74, 2, 20, 0.035),
-    0 18px 42px rgba(74, 2, 20, 0.085);
-}
-
-/* Primary actions are consistently burgundy; selection controls remain coral. */
-#app .btn-primary,
-#app .mobile-btn-primary,
-#app .pc-btn-publish,
-#app .m-btn-publish,
-#app .pc-btn-upload,
-#app .m-btn-upload,
-#app .pc-empty-btn,
-#app .m-empty-btn,
-#app .review-submit,
-#app .btn-enroll,
-#app .btn-checkin,
-#app .loc-btn-checkin,
-#app .btn-submit,
-#app .btn-confirm:not(.reject),
-#app .nf-btn,
-#app .note-btn.save,
-#app .m-note-btn.save,
-#app .pc-btn-ask-submit,
-#app .mobile-btn-ask-submit {
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  border-radius: var(--ui-control-radius);
-  background: linear-gradient(135deg, #98102c 0%, #700019 58%, #4d0011 100%);
-  color: #fff8f1;
-  box-shadow:
-    0 1px 1px rgba(255, 255, 255, 0.12) inset,
-    0 8px 20px rgba(93, 0, 23, 0.2);
-}
-
-#app .btn-primary:hover,
-#app .mobile-btn-primary:hover,
-#app .pc-btn-publish:hover,
-#app .m-btn-publish:hover,
-#app .pc-btn-upload:hover,
-#app .m-btn-upload:hover,
-#app .pc-empty-btn:hover,
-#app .m-empty-btn:hover,
-#app .review-submit:hover,
-#app .btn-enroll:hover,
-#app .btn-checkin:hover,
-#app .loc-btn-checkin:hover,
-#app .btn-submit:hover,
-#app .btn-confirm:not(.reject):hover,
-#app .nf-btn:hover,
-#app .note-btn.save:hover,
-#app .m-note-btn.save:hover,
-#app .pc-btn-ask-submit:hover,
-#app .mobile-btn-ask-submit:hover {
-  background: linear-gradient(135deg, #ad1434 0%, #82001e 58%, #5b0014 100%);
-  box-shadow:
-    0 1px 1px rgba(255, 255, 255, 0.14) inset,
-    0 12px 26px rgba(93, 0, 23, 0.25);
-}
-
-#app .btn-secondary,
-#app .mobile-btn-secondary,
-#app .btn-cancel,
-#app .btn-ghost,
-#app .pc-empty-secondary,
-#app .loc-btn-nav,
-#app .loc-btn-more {
-  border: 1px solid var(--ui-card-border);
-  border-radius: var(--ui-control-radius);
-  background: var(--apple-surface-solid);
-  color: var(--apple-ink);
-  box-shadow: 0 1px 2px rgba(74, 2, 20, 0.035);
-}
-
-/* Forms and supporting chips share the same tokens. */
-#app .field-input,
-#app .field-textarea,
-#app .review-textarea,
-#app .note-input,
-#app .m-note-input {
-  border: 1px solid var(--ui-card-border);
-  border-radius: var(--ui-control-radius);
-  background: rgba(255, 252, 247, 0.72);
-  box-shadow: 0 1px 1px rgba(255, 255, 255, 0.65) inset;
-}
-
-#app .reco-reason,
-#app .reco-score,
-#app .reco-type,
-#app .act-type,
-#app .place-status,
-#app .place-era,
-#app .place-category,
-#app .pc-loc-tag,
-#app .mobile-loc-tag,
-#app .highlight-tag,
-#app .pl-highlight,
-#app .detail-highlight {
-  border-radius: 8px;
-}
-
-/* Mobile page headers follow the same radius, spacing and typography. */
-#app .m-map-header,
-#app .m-act-header,
-#app .m-places-header,
-#app .mobile-page-header,
-#app .m-page-header {
-  padding: 20px;
-  border: 1px solid var(--ui-header-border);
-  border-radius: 23px;
-  background:
-    radial-gradient(circle at 94% 0%, rgba(239, 86, 84, 0.2), transparent 36%),
-    linear-gradient(145deg, rgba(255, 251, 246, 0.98), rgba(251, 232, 221, 0.93));
-  box-shadow: var(--ui-card-shadow);
-}
-
-#app .m-header-title,
-#app .mobile-page-title,
-#app .m-page-header .m-page-title {
-  font-size: clamp(25px, 7vw, 31px);
-  font-weight: 750;
-  line-height: 1.16;
-  letter-spacing: -0.04em;
-}
-
-#app .m-page-header {
-  border-radius: 23px;
-}
-
-#app .m-page-header .m-page-title {
-  color: var(--apple-ink);
+:root #app .main-content :is(.pc-act-header,.pc-places-header,.checkins .pc-page-header,.m-page-header,.m-act-header,.m-places-header,.museum-hero,.journey-header)
+  :is(h1,.pc-stat-num,.m-stat-num,.pc-stat-value,.museum-stat strong,.pc-journey-copy strong,.m-hero-meta strong,.m-hero-meta,.pc-header-title,.m-header-title,.pc-page-title,.m-page-title) {
+  color: var(--on-wine);
   -webkit-text-fill-color: currentColor;
+  text-shadow: none;
 }
-
-#app .m-page-header .m-page-desc {
-  color: var(--apple-secondary);
+:root #app .main-content :is(.pc-act-header,.pc-places-header,.checkins .pc-page-header,.m-page-header,.m-act-header,.m-places-header,.museum-hero,.journey-header)
+  :is(.pc-header-desc,.pc-page-desc,.m-header-desc,.m-page-desc,.museum-intro,.museum-stat span,.pc-stat-label,.m-stat-label,.journey-stats,.pc-journey-copy span,.pc-journey-copy small,.m-hero-meta span,.pc-stat-total) {
+  color: var(--on-wine-muted);
 }
-
-#app .m-page-header .m-page-tag {
-  color: var(--apple-red-deep);
+:root #app .main-content :is(.journey-stats span + span,.m-hero-meta) { border-color: var(--coffee); }
+:root #app .main-content :is(.pc-header-badge,.m-header-badge,.pc-btn-publish,.m-btn-publish,.pc-btn-upload,.m-btn-upload) {
+  color: var(--wine-shade); background: var(--coffee); border: 0; box-shadow: none;
 }
-
-#app .m-page-header .m-hero-meta {
-  color: var(--apple-secondary);
-  border-top-color: var(--ui-header-border);
+:root #app .main-content :is(.filter-chip,.filter-btn,.action-btn,.museum-topic-button,.admin-filter-btn).active {
+  color: var(--on-wine); background: var(--jujube);
 }
-
-#app .m-page-header .m-hero-meta strong {
-  color: var(--apple-red-deep);
+:root #app .main-content :is(.filter-chip,.filter-btn,.action-btn,.museum-topic-button,.admin-filter-btn).active :is(svg,.filter-count) {
+  color: inherit; background: none;
 }
-
-#app .m-page-header .m-hero-meta i {
-  background: var(--ui-header-border);
+:root #app .main-content :is(.museum-hall-button.active, .route-ai-panel .pc-preset-item.selected, .route-ai-panel .mobile-preset-item.selected) {
+  background: var(--tint); box-shadow: inset 0 -2px var(--accent);
 }
-
-/* Dark mode keeps the same hierarchy and component geometry. */
-:root[data-theme="dark"] {
-  --ui-header-border: rgba(255, 255, 255, 0.075);
-  --ui-card-border: rgba(255, 255, 255, 0.075);
-}
-
-:root[data-theme="dark"] #app .pc-map-header,
-:root[data-theme="dark"] #app .pc-act-header,
-:root[data-theme="dark"] #app .pc-places-header,
-:root[data-theme="dark"] #app .routes-page .pc-page-header,
-:root[data-theme="dark"] #app .checkins .pc-page-header,
-:root[data-theme="dark"] #app .m-map-header,
-:root[data-theme="dark"] #app .m-act-header,
-:root[data-theme="dark"] #app .m-places-header,
-:root[data-theme="dark"] #app .mobile-page-header,
-:root[data-theme="dark"] #app .m-page-header {
-  border-color: var(--ui-header-border);
-  background:
-    radial-gradient(circle at 94% 0%, rgba(239, 86, 84, 0.18), transparent 36%),
-    linear-gradient(145deg, rgba(35, 24, 28, 0.98), rgba(17, 14, 16, 0.98));
-  box-shadow:
-    0 1px 1px rgba(255, 255, 255, 0.035) inset,
-    0 18px 46px rgba(0, 0, 0, 0.3);
-}
-
-:root[data-theme="dark"] #app .pc-header-badge,
-:root[data-theme="dark"] #app .pc-page-badge,
-:root[data-theme="dark"] #app .pc-page-tag {
-  border-color: rgba(255, 255, 255, 0.08);
-  background: rgba(239, 86, 84, 0.09);
-  color: #ffaaa7;
-}
-
-:root[data-theme="dark"] #app .pc-stat-card,
-:root[data-theme="dark"] #app .pc-stat,
-:root[data-theme="dark"] #app .pc-journey-summary {
-  border-color: rgba(255, 255, 255, 0.07);
-  background: rgba(255, 255, 255, 0.045);
-  box-shadow: 0 1px 1px rgba(255, 255, 255, 0.025) inset;
-}
-
-:root[data-theme="dark"] #app .m-page-header .m-page-title {
-  color: var(--apple-ink);
-  -webkit-text-fill-color: currentColor;
-}
-
-:root[data-theme="dark"] #app .m-page-header .m-page-desc {
-  color: var(--apple-secondary);
-}
-
-:root[data-theme="dark"] #app .m-page-header .m-page-tag {
-  color: #ffaaa7;
-}
-
-:root[data-theme="dark"] #app .m-page-header .m-hero-meta {
-  color: var(--apple-secondary);
-}
-
-:root[data-theme="dark"] #app .m-page-header .m-hero-meta strong {
-  color: #ffaaa7;
-}
-
-:root[data-theme="dark"] #app .pc-tabs,
-:root[data-theme="dark"] #app .mobile-tabs,
-:root[data-theme="dark"] #app .places-filters,
-:root[data-theme="dark"] #app .admin-review-filters,
-:root[data-theme="dark"] #app .admin-rating-filters {
-  border-color: rgba(255, 255, 255, 0.07);
-  background: rgba(255, 255, 255, 0.035);
-}
-
-:root[data-theme="dark"] #app .reco-section,
-:root[data-theme="dark"] #app .activity-review-strip,
-:root[data-theme="dark"] #app .activity-filter-panel {
-  border-color: var(--ui-card-border);
-  background:
-    radial-gradient(circle at 96% 0%, rgba(239, 86, 84, 0.09), transparent 26%),
-    var(--apple-surface);
-}
-
-:root[data-theme="dark"] #app .field-input,
-:root[data-theme="dark"] #app .field-textarea,
-:root[data-theme="dark"] #app .review-textarea,
-:root[data-theme="dark"] #app .note-input,
-:root[data-theme="dark"] #app .m-note-input {
-  border-color: rgba(255, 255, 255, 0.075);
-  background: rgba(255, 255, 255, 0.04);
-}
-
-@media (max-width: 900px) {
-  #app .routes-page .pc-page-header {
-    padding-right: 30%;
+:root #app .main-content .museum-timeline-axis::before,
+:root #app .main-content :is(.seats-track,.dist-track) { background: color-mix(in srgb,var(--silver) 30%,transparent); }
+:root #app .main-content :is(.museum-timeline-axis i,.museum-timeline-axis b,.dist-fill) { background: var(--accent); }
+:root #app .main-content :is(.pc-progress-orb,.m-progress-orb) { background: conic-gradient(var(--coffee) var(--journey-progress),rgb(255 255 255 / 18%) 0); }
+:root #app .main-content :is(.pc-progress-orb,.m-progress-orb)::before { background: var(--wine-shade); }
+:root #app .main-content :is(.pc-progress-orb,.m-progress-orb) span { color: var(--on-wine); }
+:root #app .main-content :is(.reco-card,.act-card,.pc-map-side,.m-loc-item,.route-package-stop,.place-card,.route-ai-panel) { box-shadow: var(--shadow); }
+:root #app .main-content :is(.pc-side-index,.m-loc-index,.route-package-index,.route-gis-leg-number) { background: var(--coffee); color: var(--wine-shade); }
+:root #app .main-content :is(.route-gis-map,.map-leaflet) .leaflet-tile-pane { filter: saturate(.62) sepia(.12); }
+:root[data-theme="dark"] #app .main-content :is(.route-gis-map,.map-leaflet) .leaflet-tile-pane { filter: brightness(.74) saturate(.56) sepia(.12); }
+:root #app .main-content :is(.route-package-category,.route-package-tags > span,.pc-side-era,.m-loc-era) { color: var(--accent); background: var(--soft); }
+:root #app .main-content :is(.pc-empty-secondary,.m-empty-secondary) { background: var(--soft); color: var(--accent); }
+:root #app .main-content :is(.loc-modal,.act-modal,.modal-card,.review-modal,.create-modal,.pl-modal,.upload-modal,.confirm-box),
+:root #overlay-root .role-panel { background: var(--paper); color: var(--ink); border-color: var(--line); }
+:root #app .main-content :is(.loc-banner,.act-modal-banner,.pl-banner) { background: var(--jujube); color: var(--on-wine); }
+:root #app .main-content :is(.loc-banner,.act-modal-banner,.pl-banner) :is(h2,h3,.banner-title,.loc-banner-title) { color: var(--on-wine); }
+:root #app .main-content :is(.act-page,.checkins,.museum-page,.map-page,.routes-page) :focus-visible { outline-offset: 2px; }
+:root #app .main-content :is(.pc-btn-publish,.m-btn-publish,.pc-btn-upload,.m-btn-upload):focus-visible { outline-color: var(--on-wine); }
+:root #app .main-content :is(.act-card,.reco-card,.route-package-stop,.pc-side-item,.m-loc-item):hover { background: var(--soft); }
+@media (max-width: 767px) {
+  :root #app .main-content :is(.m-page-header,.m-act-header,.m-places-header,.museum-hero,.journey-header) {
+    padding: 20px; border-radius: 16px;
   }
+  :root #app .main-content .m-header-stats { margin-top: 16px; }
 }
 
-@media (max-width: 768px) {
-  #app .pc-map-header,
-  #app .pc-act-header,
-  #app .pc-places-header,
-  #app .routes-page .pc-page-header,
-  #app .checkins .pc-page-header {
-    min-height: 0;
-    padding: 20px;
-  }
+:root #app .main-content :is(.pc-progress-orb,.m-progress-orb) span small { color: var(--on-wine-muted); }
+:root #app .main-content :is(.pc-act-header,.m-act-header,.pc-places-header,.m-places-header,.pc-page-header,.m-page-header) :is(.pc-header-text,.m-header-title,.pc-header-content,.m-page-title,.pc-header-right) { color: var(--on-wine); }
+:root #app .main-content :is(.loc-banner,.act-modal-banner) :is(.banner-meta,.loc-banner-meta,.loc-banner-address,.banner-desc) { color: var(--on-wine-muted); }
+:root #app .main-content .journey-tabs button.active { color: var(--accent); }
+:root #app .main-content :is(.map-leaflet,.route-gis-map) .leaflet-bar a { color: var(--ink); background: var(--paper); }
+:root #app .main-content :is(.pc-preset-arrow,.mobile-preset-arrow,.pc-side-status) { color: var(--silver); }
+:root #app .main-content .museum-timeline-axis::after { background: var(--accent); }
+:root #app .main-content .route-ai-panel :is(.pc-btn-ask-submit,.mobile-btn-ask-submit):enabled { background: var(--jujube); color: var(--on-wine); }
 
-  #app .pc-map-header .pc-header-title,
-  #app .pc-act-header .pc-header-title,
-  #app .pc-places-header .pc-header-title,
-  #app .pc-page-header .pc-page-title {
-    font-size: clamp(25px, 7vw, 31px);
+/* Navigation and shared motion */
+#app .main-content h1, #app .main-content h2 { font-family: var(--serif); font-weight: 800; }
+.journey-tabs button { position: relative; }
+.pc-nav a::after, .journey-tabs button::after {
+  content: ""; position: absolute; inset: auto 0 0; height: 3px;
+  background: var(--accent); transform: scaleX(0); border-radius: 3px;
+}
+.pc-nav a.active::after, .journey-tabs button.active::after { transform: scaleX(1); }
+@keyframes content-rise {
+  from { opacity: 0; transform: translateY(9px); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .pc-nav a::after, .journey-tabs button::after { transition: transform .24s var(--ease-out); }
+  .pc-nav a:not(.active):hover::after, .journey-tabs button:not(.active):hover::after { transform: scaleX(.42); }
+  .act-list .act-card, .chronicle, .records, .museum-hero-copy, .museum-content > *, .museum-stat, .guide dialog[open] {
+    animation: content-rise .34s var(--ease-out) backwards;
   }
-
-  #app .routes-page .pc-page-header::after {
-    right: -42px;
-    width: 120px;
-    height: 120px;
-  }
+  :is(.museum-stat,.act-card,.museum-content > *):nth-child(2) { animation-delay: 45ms; }
+  :is(.museum-stat,.act-card):nth-child(3) { animation-delay: 90ms; }
+  :is(.museum-stat,.act-card):nth-child(4) { animation-delay: 135ms; }
+  :is(.journey-tabs,.museum-topic-nav,.subjects,.act-filters) button:active { scale: .97; }
 }

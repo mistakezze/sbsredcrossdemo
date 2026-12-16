@@ -1,4 +1,4 @@
-import { buildPreferenceMatrix } from './preferenceMatrix'
+import { buildPreferenceMatrix } from './preferenceMatrix.js'
 
 /**
  * UserCF（基于用户的协同过滤）
