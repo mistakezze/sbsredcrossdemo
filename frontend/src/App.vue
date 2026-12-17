@@ -29,7 +29,7 @@
 
     <main class="main-content" :class="{ 'pc-main': !isMobile, 'mobile-main': isMobile }">
       <router-view v-slot="{ Component }">
-        <transition name="page-shift" mode="out-in">
+        <transition name="page-shift" :mode="inPortalTransition() ? 'default' : 'out-in'" :css="!inPortalTransition()">
           <component :is="Component" />
         </transition>
       </router-view>
@@ -59,6 +59,7 @@ import RoleSwitcher from './components/RoleSwitcher.vue'
 import { ADMIN_DEFAULT_PATH, ADMIN_SECTIONS } from './config/adminSections'
 
 const router = useRouter()
+const inPortalTransition = () => Boolean(document.documentElement.dataset.trip)
 const { checkinCount } = useCheckinStore()
 const { isMobile } = useViewport()
 const { currentRoleKey, can } = useUserStore()
@@ -158,8 +159,8 @@ nav a.active { font-weight:700; }
   #app .app-container .main-content { padding:16px 0 calc(86px + env(safe-area-inset-bottom,0px)); }
 }
 @media(prefers-reduced-motion:no-preference) {
-  .page-shift-enter-active { transition: opacity .16s ease; }
-  .page-shift-enter-from { opacity: .4; }
+  .page-shift-enter-active { transition: opacity .24s ease, translate .32s var(--ease-out); }
+  .page-shift-enter-from { opacity: .25; translate: 0 10px; }
   .mobile-tabbar svg, .theme-toggle svg { transition:transform .3s var(--ease-out); }
   .mobile-tabbar .active svg { transform:translateY(-2px) scale(1.08); }
   .theme-toggle[aria-checked="true"] svg { transform: rotate(90deg); }

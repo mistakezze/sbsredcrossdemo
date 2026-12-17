@@ -1,44 +1,52 @@
 <template>
-  <div class="guide">
+  <div class="guide" :class="{ resumed }">
     <section class="cover">
       <div class="poster">
         <div class="cover-copy">
-          <div class="dateline">上海 · 始于 1904 年</div>
-          <h1>上海红十字<br><span>文化之旅</span><small aria-hidden="true">申城</small></h1>
-          <p>沿着上海的街巷，走近历史旧址，<br class="wide">寻访中国红十字运动的起点。</p>
+          <div class="dateline">
+            <span aria-hidden="true"></span>上海 · 始于 1904 年<span aria-hidden="true"></span>
+          </div>
+          <h1><span>上海红十字</span><br><span>文化之旅</span><small aria-hidden="true">申城</small></h1>
+          <p>沿着上海的街巷，走近历史旧址，<br>寻访中国红十字运动的起点。</p>
           <div class="cover-actions">
             <router-link class="start" to="/map">查看地图 <AppIcon name="arrowRight" size="18" /></router-link>
             <router-link to="/museum"><AppIcon name="book" size="17" /> 进入历史馆</router-link>
           </div>
         </div>
-        <div class="poster-art" role="img" aria-label="从外滩眺望东方明珠和陆家嘴天际线，白昼太阳落下后月亮升起，星星点亮夜空，轮船驶过黄浦江" v-html="bundIllustration"></div>
+        <BundScene class="poster-art" />
+        <div class="engraving" aria-hidden="true">
+          <svg v-for="corner in 4" :key="corner" viewBox="0 0 60 60">
+            <path d="M59 1H1V59M47 5H26V10H10V26H5V47M34 5V16H16V34H5" />
+            <path fill="currentColor" stroke="none" d="M5 5h9L5 14zm15 15 16 5-9 2-2 9zm0 2 3 18-3 5zm2-2 18 3 5-3z"/>
+          </svg>
+        </div>
       </div>
     </section>
 
     <nav class="portal" aria-label="探索文化之旅">
-      <router-link v-for="item in shortcuts" :key="item.to" :to="item.to">
+      <router-link v-for="item in shortcuts" :key="item.to" v-reveal :to="item.to" :data-portal="item.icon">
         <span><strong>{{ item.title }}</strong><small>{{ item.hint }}</small></span>
-        <GuideArt :name="item.icon" />
+        <GuideArt class="portal-art" :name="item.icon" />
       </router-link>
     </nav>
 
     <section class="archive">
-      <div class="archive-head">
+      <div class="archive-head" v-reveal>
         <h2>城市档案</h2>
-        <div class="subjects" role="group" aria-label="档案分类">
+        <div class="subjects" role="group" aria-label="档案分类" :style="{ '--selected': subjects.indexOf(subject) }">
           <button v-for="item in subjects" :key="item" :aria-pressed="subject === item" @click="subject = item">{{ item }}</button>
         </div>
       </div>
 
       <div v-if="subject === '大事记'" class="chronicle">
-        <article v-for="event in timelineEvents" :key="event.year">
+        <article v-for="event in timelineEvents" :key="event.year" v-reveal>
           <time>{{ event.year }}</time>
           <h3>{{ event.title }}</h3>
           <p>{{ event.desc }}</p>
         </article>
       </div>
       <div v-else-if="subject === '人物'" class="records">
-        <article v-for="person in figures" :key="person.id">
+        <article v-for="person in figures" :key="person.id" v-reveal>
           <small>{{ person.years }} · {{ person.enName }}</small>
           <h3>{{ person.name }}</h3>
           <strong>{{ person.title }}</strong>
@@ -48,7 +56,7 @@
       </div>
       <template v-else-if="subject === '地点'">
         <div class="records places">
-          <router-link v-for="place in locations.slice(0, 8)" :key="place.id" :to="{ path: '/map', query: { loc: place.id } }">
+          <router-link v-for="place in locations.slice(0, 8)" :key="place.id" v-reveal :to="{ path: '/map', query: { loc: place.id } }">
             <small>{{ place.category }} {{ hasCheckedIn(place.id) ? ' · 已打卡' : '' }}</small>
             <h3>{{ place.name }} <AppIcon name="arrowRight" size="16" /></h3>
             <strong>{{ place.location }}</strong>
@@ -59,7 +67,7 @@
         <router-link to="/map" class="more">查看全部 {{ locations.length }} 处地点 <AppIcon name="arrowRight" size="16" /></router-link>
       </template>
       <div v-else class="records">
-        <button v-for="fact in redCrossFacts" :key="fact.title" @click="openFact(fact)">
+        <button v-for="fact in redCrossFacts" :key="fact.title" v-reveal @click="openFact(fact)">
           <AppIcon :name="fact.icon" size="22" />
           <strong>{{ fact.title }} <AppIcon name="chevronRight" size="14" /></strong>
           <p>{{ fact.desc }}</p>
@@ -78,13 +86,13 @@
 </template>
 
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, onBeforeUnmount, ref } from 'vue'
 import GuideArt from '../components/GuideArt.vue'
 import { useFigureStore } from '../stores/figureStore'
 import { useLocationStore } from '../stores/locationStore'
 import { useCheckinStore } from '../stores/checkinStore'
 import { useActivityStore } from '../stores/activityStore'
-import bundIllustration from '../assets/bund.svg?raw'
+import BundScene from '../components/BundScene.vue'
 
 const { figures } = useFigureStore()
 const { locations } = useLocationStore()
@@ -100,6 +108,27 @@ const subjects = ['大事记', '人物', '地点', '小知识']
 const subject = ref(subjects[0])
 const reader = ref(null)
 const selectedFact = ref(null)
+const resumed = document.documentElement.dataset.trip === 'back'
+
+// Stagger only the items arriving together, even when a long list is scrolled quickly.
+const reveal = new IntersectionObserver(entries => {
+  let order = 0
+  for (const { target, isIntersecting } of entries) {
+    if (!isIntersecting) continue
+    reveal.unobserve(target)
+    target.style.setProperty('--delay', Math.min(order++, 4) * 48 + 'ms')
+    target.classList.replace('waiting', 'arrived')
+  }
+})
+const vReveal = {
+  mounted(el) {
+    if (document.documentElement.dataset.trip === 'back' || matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    el.classList.add('waiting')
+    reveal.observe(el)
+  },
+  beforeUnmount(el) { reveal.unobserve(el) }
+}
+onBeforeUnmount(() => reveal.disconnect())
 
 function openFact(fact) {
   selectedFact.value = fact
@@ -198,82 +227,111 @@ const redCrossFacts = [
   --moonrise: clamp(0, calc((var(--bund-time) - .41) * 1.7), 1);
   --lights: clamp(0, calc((var(--bund-time) - .5) * 3), 1);
   --ink-shift: clamp(0%, calc((var(--bund-time) - .57) * 2400%), 100%);
+  --gilt: color-mix(in srgb,#a45826,#ffcf81 var(--ink-shift));
   position:relative; isolation:isolate; border-radius:18px; overflow:hidden;
-  background:linear-gradient(115deg,#f9ecd4 16%,transparent 68%),
-    linear-gradient(#f2d5af,#fff1cd 63%,#c7d4c5);
+  background:linear-gradient(112deg,#f6e3bf 0%,#fff2d5 31%,#ebdaa9 65%,#92bfc5);
 }
 :root[data-theme="dark"] .cover { --bund-time:1; }
-.cover::before, .poster::before {
-  content:''; position:absolute; inset:0; pointer-events:none; z-index:-1;
+.cover::before, .poster::before, .poster::after, .engraving {
+  content:''; position:absolute; inset:0; pointer-events:none;
 }
 .cover::before {
-  background:linear-gradient(115deg,#f8d8ac 14%,transparent 67%),
-    linear-gradient(#836483,#f39367 45%,#ffcf88 68%,#8b6a74);
+  background:linear-gradient(110deg,#f6d1a5,#ffc586 40%,#99648a);
   opacity:var(--sunset);
 }
 .poster {
-  --frame-inset:10px;
-  --art-inset:calc(var(--frame-inset) + 10px);
-  display:grid; grid-template-columns:41% 59%; align-items:center; position:relative;
-  isolation:isolate;
+  display:grid; grid-template-columns:34% 66%; align-items:center;
+  position:relative; isolation:isolate;
 }
 .poster::before {
-  background:linear-gradient(110deg,#13162c 8%,transparent 68%),
-    radial-gradient(ellipse at 70% 72%,#a86362 0%,transparent 41%),
-    linear-gradient(#0d1834,#394573 56%,#273858 75%,#101c35);
+  z-index:-1;
+  background:radial-gradient(ellipse at 55% 88%,#744756,transparent 53%),
+    linear-gradient(120deg,#10182e,#1c2e50 58%,#12192d);
   opacity:var(--night);
 }
+/* A static tile keeps the paper grain out of the moving water shader. */
 .poster::after {
-  content:''; position:absolute; inset:var(--frame-inset); pointer-events:none; border-radius:10px;
-  border:1px solid color-mix(in srgb,#aa714b52,#ffe3ab60 var(--ink-shift));
-  background:repeating-linear-gradient(45deg,#73432206 0 1px,transparent 1px 4px);
+  background:url('../assets/bund-scene/grain.svg');
+  opacity:.052; mix-blend-mode:soft-light;
+}
+.engraving {
+  --edge:clamp(7px,.8vw,11px);
+  inset:var(--edge); z-index:2; color:var(--gilt);
+  border:1px solid currentColor;
+  opacity:.76;
+}
+.engraving svg {
+  position:absolute; width:clamp(28px,4.1vw,55px); height:auto;
+  top:-1px; left:-1px; stroke:currentColor; stroke-width:1.5; fill:none;
+}
+.engraving svg:nth-child(even) { right:-1px; left:auto; transform:scaleX(-1); }
+.engraving svg:nth-child(n+3) { bottom:-1px; top:auto; scale:1 -1; }
+.engraving svg:nth-child(even) { color:#ffe6ac; }
+.engraving::after {
+  content:''; position:absolute; inset:-1px; border:1px solid #ffdda0;
+  mask-image:linear-gradient(125deg,transparent 30%,#000 64%);
 }
 @media (prefers-reduced-motion:no-preference) {
   .cover { transition:--bund-time var(--theme-transition-duration) var(--theme-transition-easing); }
 }
-.cover-copy { position:relative; z-index:1; padding:clamp(30px,3.5vw,52px) 0 clamp(30px,3.5vw,52px) clamp(32px,4.5vw,68px); }
+.cover-copy {
+  position:relative; z-index:1; width:max-content; max-width:116%;
+  padding-block:clamp(34px,4vw,54px);
+  padding-left:clamp(34px,4.4vw,66px);
+}
 .poster-art {
-  box-sizing:border-box;
-  display:block;
-  width:calc(100% - var(--art-inset));
-  max-width:100%;
-  aspect-ratio:760 / 430;
-  align-self:end;
-  justify-self:start;
-  margin-block:var(--art-inset);
+  width:100%; align-self:end;
+  mask-image:linear-gradient(90deg,transparent,#000 25%);
 }
-/* The rounded cover clips the animation, not the skyline's SVG viewport. */
-.poster-art :deep(svg) { display:block; width:100%; height:100%; overflow:visible; }
-/* One reversible clock drives both the skyline and the entire background. */
-.poster-art :deep(#sun-disc) {
-  transform:translate(calc(-43px * var(--sunset)),calc(205px * var(--sunset)));
-  opacity:clamp(0,calc(3 - 3 * var(--sunset)),1);
-}
-.poster-art :deep(#moon-disc) {
-  --rise:calc(1 - var(--moonrise));
-  transform:translate(calc(42px * var(--rise)),calc(12px + 164px * var(--rise) * var(--rise)));
-  opacity:clamp(0,calc(var(--moonrise) * 3),1);
-}
-.poster-art :deep(#stars) { opacity:clamp(0,calc((var(--bund-time) - .6) * 2.5),1); }
-.poster-art :deep(#bund-haze), .poster-art :deep(#flock) { opacity:calc(1 - var(--sunset)); }
-.poster-art :deep(#bund-city) {
-  filter:brightness(calc(1 - .35 * var(--night))) saturate(calc(1 - .45 * var(--night))) hue-rotate(calc(-27deg * var(--night)));
-}
-.poster-art :deep(#bund-lights) { opacity:var(--lights); }
-.poster-art :deep(#bund-water) { stroke:color-mix(in srgb,#78948d,#95b5e1 calc(var(--night) * 100%)); }
-.poster-art :deep(#bund-current) { opacity:var(--lights); }
-.poster-art :deep(#bund-boat) { translate:calc(-58px * var(--bund-time)) 0; }
 .dateline, .cover-actions, .cover-actions a, .more { display:flex; align-items:center; gap:8px; }
-.dateline { color:color-mix(in srgb,#8c462f,#f5c899 var(--ink-shift)); font-size:13px; font-weight:650; letter-spacing:.14em; }
-.dateline::before { content:''; width:32px; height:1px; background:currentColor; }
-#app .cover h1 { color:color-mix(in srgb,#312720,#fff2d8 var(--ink-shift)); margin:16px 0; font:900 clamp(46px,5.15vw,72px)/1.12 var(--serif); letter-spacing:.02em; }
-.cover h1 span { color:color-mix(in srgb,#a32c1e,#ffa079 var(--ink-shift)); }
-.cover h1 small { display:inline-block; vertical-align:middle; margin-left:14px; font:700 .29em/1.1 var(--serif); writing-mode:vertical-rl; border:2px solid; border-radius:5px; padding:3px 1px; color:color-mix(in srgb,#b43925,#ffa079 var(--ink-shift)); transform:rotate(6deg); }
-.cover p { font-size:clamp(14px,1.2vw,16px); color:color-mix(in srgb,#604e3f,#ebdfd2 var(--ink-shift)); text-wrap:pretty; }
+.dateline {
+  color:color-mix(in srgb,#89411d,#ffd599 var(--ink-shift));
+  font-size:13px; font-weight:650; letter-spacing:.18em; gap:14px; white-space:nowrap;
+}
+.dateline span {
+  width:44px; height:9px; position:relative;
+  background:linear-gradient(currentColor 0 0) right 50%/100% 1px,
+    linear-gradient(currentColor 0 0) right 0/67% 1px,
+    linear-gradient(currentColor 0 0) right 100%/67% 1px;
+  background-repeat:no-repeat;
+}
+.dateline span::after {
+  content:''; position:absolute; right:-4px; top:1px;
+  width:7px; height:7px; background:currentColor; transform:rotate(45deg);
+}
+.dateline span:last-child { scale:-1 1; }
+#app .cover h1 {
+  color:color-mix(in srgb,#30201b,#fff0cb var(--ink-shift));
+  margin:18px 0; font:900 clamp(43px,5.2vw,74px)/1.16 var(--serif);
+  letter-spacing:.02em; text-shadow:0 2px 0 #9b521414;
+}
+.cover h1 span { display:inline-block; white-space:nowrap; }
+.cover h1 span:last-of-type { color:color-mix(in srgb,#a1291d,#ffa578 var(--ink-shift)); }
+.cover h1 small {
+  display:inline-block; vertical-align:middle; margin-left:.55em;
+  font:700 .29em/1.05 'STKaiti','KaiTi',var(--serif); writing-mode:vertical-rl;
+  letter-spacing:.04em; border-radius:4px; padding:.19em .1em;
+  background:#b4311e; color:#fff1cd; outline:1px solid #b4311e;
+  border:1px solid #ffdda8; transform:rotate(6deg); text-shadow:none;
+}
+.cover p {
+  font-size:clamp(14px,1.18vw,16px); line-height:1.9; letter-spacing:.035em;
+  color:color-mix(in srgb,#593d2c,#f1e3d2 var(--ink-shift));
+}
 .cover-actions { margin-top:26px; gap:12px; }
-.cover-actions a { justify-content:center; padding:0 20px; min-height:46px; color:color-mix(in srgb,#722b21,#ffe8cc var(--ink-shift)); border-radius:8px; border:1px solid #b68b67; background:transparent; font-weight:600; }
-.cover-actions .start { background:color-mix(in srgb,#a33021,#bb4430 var(--ink-shift)); border-color:transparent; color:white; }
-.cover-actions a:hover { background:#752317; color:white; border-color:transparent; }
+.cover-actions a {
+  justify-content:center; padding:0 20px; min-height:46px; white-space:nowrap;
+  color:color-mix(in srgb,#74281a,#ffebcb var(--ink-shift)); border-radius:8px;
+  border:1px solid color-mix(in srgb,#ad754b,#eac691 var(--ink-shift));
+  background:color-mix(in srgb,#fff5dc80,#0b19385c var(--ink-shift));
+  font-weight:600; letter-spacing:.035em;
+}
+.cover-actions .start {
+  background:linear-gradient(120deg,#bd4129,#962016); border-color:#9d301a;
+  box-shadow:inset 0 1px #ffe9b944,0 4px 10px #70201121;
+  color:#fff9e9;
+}
+.cover-actions a:hover { background-color:#752317; color:white; border-color:transparent; }
 .portal, .records, .chronicle { display:grid; gap:16px; grid-template-columns:repeat(4,minmax(0,1fr)); }
 .portal { margin:20px 0 46px; }
 .portal a { position:relative; display:flex; align-items:center; justify-content:space-between; border:1px solid var(--line); border-radius:12px; padding:14px 12px 14px clamp(14px,1.7vw,26px); background:var(--paper); color:var(--ink); }
@@ -283,10 +341,15 @@ const redCrossFacts = [
 .archive-head { display:flex; align-items:center; justify-content:space-between; border-bottom:1px solid var(--line); padding-bottom:14px; margin-bottom:24px; }
 #app .guide h2 { display:flex; gap:12px; align-items:center; color:var(--ink); font-size:28px; }
 .archive-head h2::before { content:''; width:5px; height:24px; background:var(--brand-red); }
-.subjects { display:flex; gap:4px; }
+.subjects { display:grid; grid-template-columns:repeat(4,1fr); gap:4px; position:relative; isolation:isolate; }
+.subjects::before {
+  content:''; position:absolute; inset:0; grid-column:1 / 2; z-index:-1;
+  border-radius:24px; background:var(--jujube);
+  transform:translateX(calc(var(--selected) * (100% + 4px)));
+}
 .guide button { cursor:pointer; border:0; background:none; color:var(--muted); font-size:14px; }
 .subjects button { padding:8px 18px; border-radius:20px; line-height:1.6; }
-.subjects button[aria-pressed="true"] { background:var(--jujube); color:white; }
+.subjects button[aria-pressed="true"] { color:white; }
 .chronicle { gap:28px 0; }
 .chronicle article { padding-right:24px; }
 .chronicle time { color:var(--accent); font:normal 40px/1.2 Georgia,serif; }
@@ -309,14 +372,83 @@ dialog article { padding:24px; }
 dialog button { float:right; padding:8px; }
 dialog p { white-space:pre-line; margin-top:24px; }
 @media (prefers-reduced-motion:no-preference) {
-  .cover-copy, .portal a { animation: content-rise .42s var(--ease-out) backwards; }
-  .portal a:nth-child(2) { animation-delay:.05s; }
-  .portal a:nth-child(3) { animation-delay:.1s; }
-  .portal a:nth-child(4) { animation-delay:.15s; }
-  .cover-actions a, .portal a, .subjects button, .portal svg, .start svg { transition:transform .24s var(--ease-out), background-color .2s, box-shadow .2s; }
-  .portal a:hover { transform:translateY(-3px); }
-  .portal a:hover svg { transform:rotate(5deg) scale(1.07); }
-  .start:hover svg { transform:translateX(4px); }
+  .guide { --settle:cubic-bezier(.18,.78,.22,1); }
+  .poster-art { animation: dawn 950ms var(--settle) backwards; }
+  .dateline, .cover h1 span, .cover p, .cover-actions {
+    animation: arrive 580ms var(--settle) backwards;
+  }
+  .dateline span, .chronicle .arrived time::after {
+    transform-origin:left;
+    animation: draw-line 640ms var(--settle) var(--delay,0ms) backwards;
+  }
+  .dateline span { transform-origin:center; }
+  .engraving { animation: tooling 950ms var(--settle) backwards; }
+  .cover h1 span:first-child { animation-delay:65ms; }
+  .cover h1 span:last-of-type { animation-delay:130ms; }
+  .cover h1 small { animation: seal 380ms 360ms var(--settle) backwards; }
+  .cover p { animation-delay:180ms; }
+  .cover-actions { animation-delay:230ms; }
+  .resumed .cover *, .resumed .engraving { animation:none; }
+
+  .waiting:not(:focus-within) { opacity:0; }
+  .arrived { animation: arrive 460ms var(--settle) var(--delay) backwards; }
+  .portal .arrived { animation-delay:calc(120ms + var(--delay)); }
+  .guide :focus-within:is(.arrived,.cover-actions) { animation:none; }
+  .subjects::before { transition:transform 320ms var(--settle); }
+  .subjects button, .portal strong, .records button strong, .records a h3 { transition:color .2s; }
+  .cover-actions a, .portal a, .records :is(a,button), dialog button {
+    transition:transform .32s var(--settle), scale .16s, color .2s, background-color .2s, border-color .2s, box-shadow .25s;
+  }
+  .guide :is(a,button):active { scale:.97; }
+  .portal svg, .cover-actions svg, .records :is(h3,strong) svg, .more svg, dialog button svg {
+    transition:transform .38s var(--settle);
+  }
+  @media (hover:hover) {
+    .portal a:hover, .records :is(a,button):hover { transform:translateY(-4px); }
+    .portal a:hover svg { transform:scale(1.055); }
+    .cover-actions a:hover { transform:translateY(-2px); box-shadow:0 5px 14px #391c1826; }
+    .cover-actions a:last-child:hover svg { transform:rotate(-10deg); }
+    .start:hover svg, .more:hover svg, .records :is(a,button):hover :is(h3,strong) svg { transform:translateX(4px); }
+    dialog button:hover svg { transform:rotate(90deg); }
+  }
+
+  dialog {
+    opacity:0; transform:translateY(12px) scale(.985);
+    transition:opacity .18s, transform .22s var(--settle), display .22s allow-discrete, overlay .22s allow-discrete;
+  }
+  dialog[open] { opacity:1; transform:none; }
+  dialog::backdrop {
+    opacity:0;
+    transition:opacity .2s, display .22s allow-discrete, overlay .22s allow-discrete;
+  }
+  dialog[open]::backdrop { opacity:1; }
+  @starting-style {
+    dialog[open] { opacity:0; transform:translateY(16px) scale(.98); }
+    dialog[open]::backdrop { opacity:0; }
+  }
+}
+@keyframes arrive {
+  from { opacity:0; translate:0 14px; }
+}
+@keyframes tooling {
+  from { opacity:0; scale:.97; }
+}
+@keyframes dawn {
+  from { opacity:.48; scale:1.025; }
+}
+@keyframes draw-line {
+  from { transform:scaleX(0); }
+}
+@keyframes seal {
+  from { opacity:0; transform:rotate(15deg) scale(1.55); }
+  55% { opacity:1; transform:rotate(5deg) scale(.94); }
+}
+@media(min-width:768px) and (max-width:1250px) {
+  .poster-art {
+    mask-image:linear-gradient(90deg,transparent,#000 27%),linear-gradient(transparent,#000 14%);
+    mask-composite:intersect;
+  }
+  .dateline span { width:clamp(22px,3vw,38px); }
 }
 @media(max-width:1080px) {
   .cover-actions a { padding:0 12px; font-size:14px; }
@@ -327,22 +459,33 @@ dialog p { white-space:pre-line; margin-top:24px; }
   .records,.chronicle { grid-template-columns:repeat(2,minmax(0,1fr)); }
 }
 @media(max-width:900px) {
-  .poster { grid-template-columns:46% 54%; }
   .portal a { padding:12px 8px; }
-  .wide { display:none; }
+  .cover-actions a { padding-inline:10px; }
+  .cover-actions { gap:8px; }
+  .cover-copy { padding-left:32px; }
 }
 @media(max-width:767px) {
-  .poster { display:flow-root; }
-  .poster::before {
-    background:linear-gradient(#13162c 26%,#1c2d53 56%,#72546b 79%,#172743 89%,#101c35);
+  .engraving svg:nth-child(2) { color:var(--gilt); }
+  .engraving svg:nth-child(3) { color:#ffe6ac; }
+  .cover {
+    background:radial-gradient(ellipse at 50% 20%,#fff6df,transparent 66%),
+      linear-gradient(#f4dfb9,#f2dfb9 42%,#a6c7c3 60%,#326570);
   }
-  .cover-copy { padding:28px 24px 0; }
-  .cover h1 br { display:none; }
-  #app .cover h1 { font-size:clamp(24px,7.45vw,44px); margin:12px 0; }
-  .cover h1 small { margin-left:7px; font-size:.35em; }
-  .cover-actions { margin-top:16px; gap:8px; }
-  .cover-actions a { min-height:42px; padding:0 10px; gap:5px; }
-  .poster-art { width:calc(100% - 2 * var(--art-inset)); margin:4px auto var(--art-inset); max-width:460px; }
+  .cover::before { background:linear-gradient(#fbd7af,#ffbf89 48%,#9b6082 70%); }
+  .poster { display:block; }
+  .poster::before { background:linear-gradient(#101731,#1b2b50 48%,#243b6b 64%,#162039); }
+  .cover-copy { width:auto; padding:clamp(26px,5.6vw,38px) 14px 0; text-align:center; }
+  .cover h1 br, .cover p br { display:none; }
+  #app .cover h1 { font-size:clamp(23px,7.6vw,49px); margin:12px 0; }
+  .cover h1 small { font-size:.35em; }
+  .dateline, .cover-actions { justify-content:center; }
+  .dateline { font-size:clamp(11px,2.3vw,13px); }
+  .dateline span { width:clamp(26px,7.5vw,46px); }
+  .cover p { font-size:clamp(13px,2.5vw,16px); }
+  .cover-actions { margin-top:16px; gap:12px; }
+  .cover-actions a { min-height:42px; padding:0 clamp(11px,3vw,22px); gap:6px; }
+  .poster-art { margin-top:4px; mask-image:linear-gradient(transparent,#000 19%); }
+  .engraving::after { mask-image:linear-gradient(transparent 32%,#000 66%); }
   .portal,.records,.records.places { grid-template-columns:repeat(2,minmax(0,1fr)); }
   .portal { margin:12px 0 30px; }
   .portal a { padding:14px 9px; }
@@ -350,12 +493,15 @@ dialog p { white-space:pre-line; margin-top:24px; }
   .portal small { font-size:12px; }
   .archive-head { flex-wrap:wrap; gap:12px; }
   .subjects { width:100%; }
-  .subjects button { flex:1; padding-inline:0; min-height:40px; }
+  .subjects button { padding-inline:0; min-height:40px; }
   .records,.records.places,.chronicle { grid-template-columns:1fr; gap:16px; }
   .chronicle article { display:grid; grid-template-columns:62px 1fr; gap:0 14px; padding:0 0 16px; border-bottom:1px solid var(--line); }
   .chronicle p { grid-column:2; }
   .chronicle time { font-size:25px; }
   .chronicle time::before, .chronicle time::after { content:none; }
+}
+@media(max-width:535px) {
+  .cover p br { display:inline; }
 }
 @media(max-width:374px) {
   .cover-copy { padding-inline:18px; }

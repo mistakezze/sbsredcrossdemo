@@ -1,8 +1,8 @@
 <template>
   <div class="checkins">
-    <section class="pc-page-header">
+    <section class="pc-page-header trip-banner">
       <div>
-        <h1 class="pc-page-title">个人打卡</h1>
+        <h1 class="pc-page-title trip-title"><GuideArt v-if="checkinsWithEra.length" class="portal-art" name="clipboard" />个人打卡</h1>
         <p class="pc-page-desc">查看到访地点、打卡时间和参观笔记。</p>
       </div>
       <div class="pc-journey-summary">
@@ -16,7 +16,7 @@
       </div>
     </section>
     <section v-if="!checkinsWithEra.length" class="pc-empty-state">
-      <GuideArt name="clipboard" />
+      <GuideArt class="portal-art" name="clipboard" />
       <h2 class="pc-empty-title">还没有打卡记录</h2>
       <p class="pc-empty-desc">在地图上选择到访过的地点，打开详情即可打卡。</p>
       <div class="actions">

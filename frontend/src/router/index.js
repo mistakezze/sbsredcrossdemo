@@ -1,5 +1,6 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import { useUserStore } from '../stores/userStore'
+import { installPortalTransitions } from './portalTransitions'
 
 const routes = [
   {
@@ -71,8 +72,8 @@ const routes = [
 const router = createRouter({
   history: createWebHistory(),
   routes,
-  scrollBehavior() {
-    return { top: 0, behavior: 'instant' }
+  scrollBehavior(to, from, saved) {
+    return { top: to.name === 'Home' ? saved?.top ?? 0 : 0, behavior: 'instant' }
   }
 })
 
@@ -93,5 +94,7 @@ router.beforeEach((to) => {
   if (to.meta.roles.includes(currentRoleKey.value)) return true
   return { path: '/map', replace: true }
 })
+
+installPortalTransitions(router)
 
 export default router

@@ -354,7 +354,7 @@ html:root body, :root body #app, :root #app .app-container {
 @media (prefers-reduced-motion: no-preference) {
   .pc-nav a::after, .journey-tabs button::after { transition: transform .24s var(--ease-out); }
   .pc-nav a:not(.active):hover::after, .journey-tabs button:not(.active):hover::after { transform: scaleX(.42); }
-  .act-list .act-card, .chronicle, .records, .museum-hero-copy, .museum-content > *, .museum-stat, .guide dialog[open] {
+  .act-list .act-card, .museum-hero-copy, .museum-content > *, .museum-stat {
     animation: content-rise .34s var(--ease-out) backwards;
   }
   :is(.museum-stat,.act-card,.museum-content > *):nth-child(2) { animation-delay: 45ms; }

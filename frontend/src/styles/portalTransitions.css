@@ -1,0 +1,91 @@
+/* Keep the illustration in the page heading after it lands. */
+.trip-title {
+  display: flex;
+  align-items: center;
+  gap: .35em;
+}
+.trip-title .portal-art {
+  width: 1.65em;
+  flex: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :root[data-trip] {
+    --flight: 540ms;
+    --glide: cubic-bezier(.22,.72,.17,1);
+    --tilt: -8deg;
+  }
+  :root[data-trip="back"] { --flight: 450ms; }
+  :root[data-portal="sparkles"] { --tilt: 44deg; }
+  :root[data-portal="calendar"] { --tilt: 9deg; }
+  :root[data-portal="clipboard"] { --tilt: -15deg; }
+
+  :root[data-trip] .masthead { view-transition-name: navigation; }
+  :root[data-trip] .trip-banner,
+  :root[data-portal="map"] .portal [data-portal="map"],
+  :root[data-portal="sparkles"] .portal [data-portal="sparkles"],
+  :root[data-portal="calendar"] .portal [data-portal="calendar"],
+  :root[data-portal="clipboard"] .portal [data-portal="clipboard"] {
+    view-transition-name: ticket;
+    & .portal-art { view-transition-name: illustration; }
+  }
+  :root[data-trip] .pc-empty-state .portal-art { view-transition-name: illustration; }
+  :root[data-trip]::view-transition { pointer-events: none; }
+  :root[data-trip]::view-transition-group(navigation) { z-index: 4; }
+  :root[data-trip]::view-transition-group(ticket),
+  :root[data-trip]::view-transition-group(illustration) {
+    animation-duration: var(--flight);
+    animation-timing-function: var(--glide);
+    z-index: 2;
+  }
+  :root[data-trip]::view-transition-group(illustration) { z-index: 3; }
+  :root[data-trip]::view-transition-image-pair(illustration) {
+    animation: carry var(--flight) ease-in-out both;
+  }
+  :root[data-trip]::view-transition-image-pair(ticket) {
+    overflow: clip;
+    animation: tint 340ms ease both;
+  }
+  :root[data-trip="back"]::view-transition-image-pair(ticket) {
+    animation-direction: reverse;
+  }
+  :root[data-trip]::view-transition-old(ticket),
+  :root[data-trip]::view-transition-new(ticket) {
+    height: 100%;
+    object-fit: none;
+    object-position: left center;
+    mix-blend-mode: normal;
+  }
+  :root[data-trip]::view-transition-old(ticket) { animation: dissolve 145ms ease-out both; }
+  :root[data-trip]::view-transition-new(ticket) { animation: settle 270ms 95ms ease-out both; }
+  :root[data-trip]::view-transition-old(root) { animation: recede 205ms ease-out both; }
+  :root[data-trip]::view-transition-new(root) { animation: unfold 390ms 125ms var(--glide) both; }
+  :root[data-portal="map"]::view-transition-new(root) { animation-name: zoom-map; }
+  :root[data-portal="sparkles"]::view-transition-new(root) { animation-name: slide-plan; }
+  :root[data-portal="calendar"]::view-transition-new(root) {
+    animation-name: turn-page;
+    transform-origin: 50% 20%;
+  }
+  :root[data-trip="back"]::view-transition-new(root) { animation: restore 380ms 50ms var(--glide) both; }
+}
+
+@keyframes tint {
+  0%, 20% { background: var(--paper); border-radius: 12px; }
+  75%, 100% { background: #902f26; border-radius: 16px; }
+}
+@keyframes zoom-map { from { opacity: 0; transform: scale(1.08); } }
+@keyframes slide-plan { from { opacity: 0; transform: translateX(min(6vw, 50px)); } }
+@keyframes turn-page { from { opacity: 0; transform: perspective(1050px) rotateX(-9deg) translateY(18px); } }
+@keyframes carry {
+  0%, 100% { transform: none; }
+  36% { transform: translateY(-18%) rotate(var(--tilt)) scale(1.18); }
+  78% { transform: translateY(2%) rotate(0deg) scale(.97); }
+}
+@keyframes dissolve { to { opacity: 0; } }
+@keyframes settle { from { opacity: 0; translate: 0 6px; } }
+@keyframes recede { to { opacity: 0; transform: scale(.975); } }
+@keyframes unfold {
+  from { opacity: 0; transform: translateY(30px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes restore { from { opacity: 0; transform: scale(.975); } }

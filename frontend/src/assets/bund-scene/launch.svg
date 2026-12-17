@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="288" viewBox="0 0 240 96">
+  <defs>
+    <linearGradient id="hull" x2="0" y2="1">
+      <stop stop-color="#398686"/><stop offset="1" stop-color="#103244"/>
+    </linearGradient>
+    <pattern id="cabin" width="11" height="16" patternUnits="userSpaceOnUse">
+      <path fill="#183c4a" d="M0 0h8v16H0z"/>
+      <path fill="#ffce78" d="M1 0h6v16H1z"/>
+      <path fill="#fff6c4" d="M2 0h2v16H2z"/>
+    </pattern>
+  </defs>
+  <g stroke="#253848" stroke-linejoin="round" stroke-width="2" fill="#fff0ce">
+    <path fill="none" d="M16 61V50L48 53M23 51v10m8 -9v10m28 -11V28m6 16V27m9 13V23m9 14V24m10 15V26m8 16V24M58 29l52 -6M82 28V5m-8 8h23M82 9l63 22 53 11 26 11M193 61V49l35 -3v15m-14 0V48m-11 13V48"/>
+    <path fill="#c63225" stroke="none" d="M83 5q8 4 20 0l-2 11q-9 4-18 -1z"/>
+    <path fill="#bb442b" d="M126 44l5 -30h20l-4 30z"/>
+    <path fill="#263447" d="M129 19l1 -6h22l-1 6z"/>
+    <path stroke="#ffdea0" stroke-width="4" d="M131 26h17"/>
+    <path d="M53 46l4 -20h51v20M40 65l5 -23h154l8 23Z"/>
+    <path fill="#204555" d="M51 27l7 -5h56l-2 5ZM35 44l6 -6h162l7 6Z"/>
+    <path fill="url(#cabin)" stroke="none" d="M60 29h44v8H58ZM48 47h148l4 12H45Z"/>
+    <path d="M5 55q55 9 228 4l-6 11H20Z"/>
+    <path fill="url(#hull)" d="M12 63q69 8 219 2l-11 17H31Z"/>
+    <path fill="none" stroke="#d55731" stroke-width="4" d="M28 80h194"/>
+    <path stroke-dasharray="2 10" stroke-linecap="round" stroke="#ffedbb" stroke-width="4" d="M40 72H212"/>
+    <path stroke="#ef9343" d="M38 42h170M57 24h52"/>
+    <path fill="none" stroke="#132637" stroke-width="5" d="M37 66a4 4 0 1 1 -8 0a4 4 0 1 1 8 0M219 66a4 4 0 1 1 -8 0a4 4 0 1 1 8 0"/>
+  </g>
+</svg>

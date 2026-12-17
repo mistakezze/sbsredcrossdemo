@@ -1,8 +1,8 @@
 <template>
   <div class="journey-page">
-    <header class="journey-header">
+    <header class="journey-header trip-banner">
       <div>
-        <h1>地图与路线</h1>
+        <h1 class="trip-title"><GuideArt class="portal-art" :name="activeMode === 'ai' ? 'sparkles' : 'map'" />地图与路线</h1>
       </div>
       <div class="journey-stats" aria-label="探索概览">
         <span>{{ locations.length }} 处地点</span>
@@ -45,11 +45,12 @@
 </template>
 
 <script setup>
-import { computed, defineAsyncComponent, ref } from 'vue'
+import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useLocationStore } from '../stores/locationStore'
-const MapView = defineAsyncComponent(() => import('./Map.vue'))
-const RoutesView = defineAsyncComponent(() => import('./Routes.vue'))
+import GuideArt from '../components/GuideArt.vue'
+import MapView from './Map.vue'
+import RoutesView from './Routes.vue'
 
 const route = useRoute()
 const router = useRouter()

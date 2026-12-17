@@ -3,9 +3,9 @@
     <!-- ==============================
          头部
          ============================== -->
-    <header v-if="!isMobile" class="pc-act-header">
+    <header v-if="!isMobile" class="pc-act-header trip-banner">
       <div class="pc-header-text">
-        <h1 class="pc-header-title">红十字活动</h1>
+        <h1 class="pc-header-title trip-title"><GuideArt class="portal-art" name="calendar" />红十字活动</h1>
         <p class="pc-header-desc">查找急救培训、志愿服务和公益筹款活动。</p>
       </div>
       <div class="pc-header-right">
@@ -29,8 +29,8 @@
       </div>
     </header>
 
-    <header v-else class="m-act-header">
-      <h1 class="m-header-title">红十字活动</h1>
+    <header v-else class="m-act-header trip-banner">
+      <h1 class="m-header-title trip-title"><GuideArt class="portal-art" name="calendar" />红十字活动</h1>
       <p class="m-header-desc">查找急救培训、志愿服务和公益筹款活动。</p>
       <div class="m-header-stats">
         <div class="m-stat">
@@ -523,6 +523,7 @@ import {
 import { useUserStore, ROLES } from '../stores/userStore'
 import { useViewport } from '../composables/useViewport'
 import StarRating from '../components/StarRating.vue'
+import GuideArt from '../components/GuideArt.vue'
 
 const { isMobile } = useViewport()
 const { currentRoleKey, currentUser, can } = useUserStore()

@@ -49,6 +49,7 @@ yarn-error.log*
 
 ### Runtime Logs ###
 *.log
+*.log.*
 
 ### Environment Variables ###
 .env

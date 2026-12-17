@@ -22,11 +22,15 @@ test('29a9804, 65e2703, e9ca04f: responsive pages, navigation and archive', asyn
     const extra = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
     assert.ok(extra <= 1, page.url() + ': overflow ' + extra)
   }
-  for (const width of [320, 375, 450, 767, 768, 960, 1440]) {
+  for (const width of [320, 375, 450, 584, 767, 768, 960, 1440]) {
     await t.test(width + 'px', async () => {
       await page.setViewportSize({ width, height: 700 })
       await page.goto('/')
       await visible('.cover')
+      const poster = await page.locator('.poster').boundingBox()
+      const title = await page.locator('.cover h1').boundingBox()
+      assert.ok(title.x - poster.x >= 12 && title.x + title.width <= poster.x + poster.width - 12)
+      await visible('.bund-scene .quay')
       assert.doesNotMatch(await page.locator('.cover').innerText(), /五站|五处|步行约/)
       const nav = page.locator(width < 768 ? '.mobile-tabbar' : '.pc-nav')
       await nav.waitFor()
@@ -38,6 +42,12 @@ test('29a9804, 65e2703, e9ca04f: responsive pages, navigation and archive', asyn
       for (const button of await page.locator('.subjects button').all()) {
         await button.click()
         assert.equal(await page.locator('.subjects [aria-pressed=true]').count(), 1)
+        await page.waitForFunction(() => {
+          const active = document.querySelector('.subjects [aria-pressed=true]')
+          const pill = getComputedStyle(active.parentElement, '::before')
+          return Math.abs(parseFloat(pill.width) - active.offsetWidth) < 1 &&
+            Math.abs(new DOMMatrix(pill.transform).m41 - active.offsetLeft) < 1
+        })
         const grid = page.locator('.archive > :is(.records,.chronicle)')
         seen.add(await grid.innerText())
         const rect = await grid.boundingBox()
@@ -88,5 +98,41 @@ test('29a9804, 65e2703, e9ca04f: responsive pages, navigation and archive', asyn
       await checkWidth()
     })
   }
+  await t.test('home motion follows viewport and reduced motion preferences', async () => {
+    await page.setViewportSize({ width: 390, height: 640 })
+    await page.emulateMedia({ reducedMotion: 'no-preference' })
+    await page.goto('/')
+    await visible('.bund-scene canvas.playing')
+    const last = page.locator('.chronicle article').last()
+    assert.equal(await last.evaluate(el => getComputedStyle(el).opacity), '0')
+    await last.scrollIntoViewIfNeeded()
+    await page.waitForFunction(() => getComputedStyle(document.querySelector('.chronicle article:last-child')).opacity === '1')
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await page.locator('.bund-scene canvas').waitFor({ state: 'hidden' })
+    await visible('.bund-scene .ferry')
+  })
+  await t.test('each shortcut expands into its page and returns to the same card', async () => {
+    await page.setViewportSize({ width: 390, height: 800 })
+    await page.emulateMedia({ reducedMotion: 'no-preference' })
+    await page.goto('/')
+    const targets = ['#journey-panel-explore .map-page', '#journey-panel-ai .route-ai-panel', '.act-page', '.checkins']
+    async function checkFlight(direction) {
+      await page.waitForFunction(expected =>
+        document.documentElement.dataset.trip === expected &&
+        document.getAnimations().some(a => a.animationName === 'carry'), direction)
+      await page.waitForFunction(() => !document.documentElement.dataset.trip)
+    }
+    for (const [i, target] of targets.entries()) {
+      const shortcut = page.locator('.portal a').nth(i)
+      const href = await shortcut.getAttribute('href')
+      await shortcut.click()
+      await checkFlight('open')
+      assert.equal(page.url(), new URL(href, baseURL).href)
+      await visible(target)
+      await page.goBack()
+      await checkFlight('back')
+      assert.equal(await shortcut.evaluate(el => getComputedStyle(el).opacity), '1')
+    }
+  })
   assert.deepEqual(errors, [])
 })
