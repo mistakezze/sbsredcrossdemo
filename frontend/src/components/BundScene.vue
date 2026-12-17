@@ -1,16 +1,18 @@
 <template>
-  <div class="bund-scene" role="img" aria-label="从外滩眺望陆家嘴，日落月升，江灯映水，游船与渡轮穿行在东方明珠前方">
+  <div class="bund-scene" role="img" aria-label="从外滩眺望陆家嘴，日落月升，江灯映水，双层游船驶过东方明珠前方">
     <img ref="day" src="../assets/bund-scene/day.webp" alt="">
     <img ref="night" class="night" src="../assets/bund-scene/night.webp" alt="">
     <div class="sky">
       <div class="daybreak"></div>
-      <img class="sun" src="../assets/bund-scene/sun.webp" alt="">
-      <img class="moon" src="../assets/bund-scene/moon.webp" alt="">
+      <div class="sun"></div>
+      <div class="moon"><img src="../assets/bund-scene/moon.webp" alt=""></div>
       <div class="stars"><i></i><i></i><i></i><i></i><b></b></div>
       <svg class="wind" viewBox="0 0 1080 630" aria-hidden="true">
         <g class="cirrus" fill="#fff4cf">
           <path d="M-150 142Q-8 134 44 116Q99 117 153 104L260 101L117 117L74 124L108 124L-8 137L-52 145Z"/>
           <path d="M160 163L310 153L363 156L405 154L341 162L380 163L273 168L312 162Z"/>
+          <path opacity=".75" d="M204 229L325 217L361 218L442 213L390 220L402 222L329 223Z"/>
+          <path opacity=".55" d="M391 247L455 240L492 241L541 234L639 233L535 240L507 246L518 242Z"/>
           <path d="M533 88L606 80L646 82L730 68L885 69L721 78L650 91L671 86Z"/>
           <path d="M780 204L829 197L810 195L954 179L999 167L1198 141L1167 175L983 187L946 193L981 186Z"/>
           <path d="M-62 228L99 205L192 205L268 192L197 214L54 220Z"/>
@@ -24,7 +26,6 @@
       </svg>
     </div>
     <div class="beacon"></div>
-    <img ref="launch" hidden src="../assets/bund-scene/launch.svg" alt="">
     <canvas ref="river" aria-hidden="true"></canvas>
     <div class="ferry">
       <img ref="ferryDay" src="../assets/bund-scene/ferry-day.webp" alt="">
@@ -50,12 +51,11 @@ const day = ref(null)
 const night = ref(null)
 const ferryDay = ref(null)
 const ferryNight = ref(null)
-const launch = ref(null)
 const river = ref(null)
 let stop
 
 onMounted(async () => {
-  const images = { day: day.value, night: night.value, ferryDay: ferryDay.value, ferryNight: ferryNight.value, launch: launch.value }
+  const images = { day: day.value, night: night.value, ferryDay: ferryDay.value, ferryNight: ferryNight.value }
   try {
     await Promise.all(Object.values(images).map(image => image.decode()))
   } catch {
@@ -83,7 +83,11 @@ img, .sky {
 .night { opacity: var(--night); }
 
 /* The transparent openings follow the rooftops, including the hole in the SWFC. */
-.sky { mask: url('../assets/bund-scene/sky-mask.webp') center / 100% 100% no-repeat; }
+.sky {
+  --sun-x:calc(40% - 3.43% * var(--sunset));
+  --sun-y:calc(31% + 28.44% * var(--sunset) * var(--sunset));
+  mask: url('../assets/bund-scene/sky-mask.webp') center / 100% 100% no-repeat;
+}
 /* Keep the printed birds under the live sky until the daylight plate is gone. */
 .sky::before {
   content:''; position:absolute; inset:0;
@@ -93,9 +97,9 @@ img, .sky {
 .daybreak {
   position:absolute; inset:0; opacity:calc(1 - var(--night));
   background:
-    radial-gradient(ellipse at 40% 31%, #ffea9e 0%, #ffdf9f80 23%, transparent 53%),
-    repeating-conic-gradient(from -4deg at 40% 31%, #ffedb322 0 8deg, transparent 8deg 16deg),
-    linear-gradient(#79b4c3,#f7cfac 28%,#ffa56a 50%,#ffdc99 66%);
+    radial-gradient(ellipse at var(--sun-x) var(--sun-y), #fff7aa 0%, #ffd8868c 23%, transparent 54%),
+    repeating-conic-gradient(from -4deg at var(--sun-x) var(--sun-y), #fff1bc24 0 6deg, transparent 6deg 15deg),
+    linear-gradient(#689fb6,#f5c399 27%,#f69260 50%,#ffdc99 66%);
 }
 .sky::after {
   content:'';
@@ -113,20 +117,38 @@ img, .sky {
   translate:-50% -50%; opacity:var(--lights);
   background:radial-gradient(closest-side,#fff7ce,#ff5350 13%,#ff173359 38%,transparent);
 }
-.sky img { width: 33.3333%; height: auto; }
+.sun, .moon { position:absolute; aspect-ratio:1; z-index:1; }
 .sun {
-  left: 23.52%;
-  top: 2.54%;
-  transform: translate(calc(-11% * var(--sunset)), calc(52% * var(--sunset) * var(--sunset)));
-  opacity: clamp(0, calc(3 - 3 * var(--sunset)), 1);
+  width:14.3%; left:var(--sun-x); top:var(--sun-y); border-radius:50%;
+  background:
+    radial-gradient(ellipse at 50% 23%,#fffef0 0%,#ffffd8a8 36%,transparent 77%),
+    linear-gradient(#fffcca 15%,#ffe36d 54%,#ff9d38 78%,#f46636);
+  transform:translate(-50%,-50%);
+  opacity:clamp(0,calc(6 - 6 * var(--sunset)),1);
+}
+.sun::before, .sun::after, .moon::before {
+  content:''; position:absolute; inset:-110%; border-radius:50%;
+}
+.sun::before {
+  background:radial-gradient(closest-side,transparent 30%,#fff8a4c9 31.5%,#ffda59a1 36%,#ffac452b 64%,transparent);
+}
+.sun::after {
+  inset:0;
+  background:linear-gradient(#ffb64255, #ff592ac7 82%);
+  opacity:var(--sunset);
+  box-shadow:inset 0 0 8px #ffe791;
 }
 .moon {
   --below: calc(1 - var(--moonrise));
-  left: 22.87%;
-  top: -7.62%;
-  transform: translate(calc(10% * var(--below)), calc(64% * var(--below) * var(--below)));
+  width:37%; left:21%; top:-10.3%;
+  transform:translate(calc(9% * var(--below)),calc(58% * var(--below) * var(--below)));
   opacity: clamp(0, calc(3 * var(--moonrise)), 1);
 }
+.moon::before {
+  inset:-14%;
+  background:radial-gradient(closest-side,#d7edff80 0%,#91ccff52 21%,#659fff1a 52%,transparent);
+}
+.moon img { filter:contrast(1.19) saturate(.62) brightness(.95); }
 .stars { display:none; }
 @media (prefers-reduced-motion:no-preference) {
   .cirrus { animation:breeze 26s ease-in-out infinite alternate; }
@@ -183,7 +205,7 @@ canvas {
   height: 45.079365%; /* 284 / 630 */
   visibility: hidden;
 }
-canvas.playing { visibility: visible; pointer-events:auto; }
+canvas.playing { visibility:visible; }
 canvas.playing + .ferry { visibility: hidden; }
 
 /* First paint and reduced motion use the same artwork as the animation. */

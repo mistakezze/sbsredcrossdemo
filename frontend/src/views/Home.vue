@@ -484,7 +484,7 @@ dialog p { white-space:pre-line; margin-top:24px; }
   .cover p { font-size:clamp(13px,2.5vw,16px); }
   .cover-actions { margin-top:16px; gap:12px; }
   .cover-actions a { min-height:42px; padding:0 clamp(11px,3vw,22px); gap:6px; }
-  .poster-art { margin-top:4px; mask-image:linear-gradient(transparent,#000 19%); }
+  .poster-art { margin-top:4px; mask-image:linear-gradient(transparent,#000 12%); }
   .engraving::after { mask-image:linear-gradient(transparent 32%,#000 66%); }
   .portal,.records,.records.places { grid-template-columns:repeat(2,minmax(0,1fr)); }
   .portal { margin:12px 0 30px; }

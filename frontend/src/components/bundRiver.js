@@ -53,24 +53,16 @@ function createWater(gl, images) {
     gl.generateMipmap(gl.TEXTURE_2D)
   }
 
-  const [time, dusk, lights, boat, lod, launchX, drops] =
-    ['time', 'dusk', 'lights', 'boat', 'lod', 'launchX', 'drops[0]'].map(uniform)
-  const points = new Float32Array(12)
-  let next = 0
+  const [time, dusk, lights, boat, lod] = ['time', 'dusk', 'lights', 'boat', 'lod'].map(uniform)
   return {
-    splash(x, y, t, strength) {
-      points.set([x, y, t, strength], next)
-      next = (next + 4) % points.length
-    },
-    draw(t, sky, cabin, x, y, pitch, farX) {
+    draw(t, sky, cabin, x, y, pitch) {
       gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight)
       gl.uniform1f(lod, Math.max(0, Math.log2(images.day.naturalWidth / gl.drawingBufferWidth)))
       gl.uniform1f(time, t)
       gl.uniform1f(dusk, sky)
       gl.uniform1f(lights, cabin)
       gl.uniform3f(boat, x, y, pitch)
-      gl.uniform1f(launchX, farX)
-      gl.uniform4fv(drops, points)
+
       gl.drawArrays(gl.TRIANGLES, 0, 3)
     },
     dispose() {
@@ -81,41 +73,99 @@ function createWater(gl, images) {
 }
 
 // Keep the crossing and moving reflections on devices without WebGL.
-function createWater2D(canvas, { day, night, ferryDay, ferryNight, launch }) {
+function createWater2D(canvas, { day, night, ferryDay, ferryNight }) {
   const ctx = canvas.getContext('2d')
   if (!ctx) return null
+  // Feather out the baked trail once, preserving the pennant above it.
+  function hull(image) {
+    const layer = document.createElement('canvas')
+    layer.width = image.naturalWidth
+    layer.height = image.naturalHeight
+    const paint = layer.getContext('2d')
+    paint.drawImage(image, 0, 0)
+    paint.scale(layer.width / 720, layer.height / 284)
+    const fade = paint.createLinearGradient(208, 0, 241, 0)
+    fade.addColorStop(0, 'transparent')
+    fade.addColorStop(1, 'white')
+    paint.rect(0, 142, 720, 142)
+    paint.clip()
+    paint.globalCompositeOperation = 'destination-in'
+    paint.fillStyle = fade
+    paint.fillRect(0, 0, 720, 284)
+    return layer
+  }
+  ferryDay = hull(ferryDay)
+  ferryNight = hull(ferryNight)
+  // Sample horizontal strips above each waterline, never the painted reflection.
+  function vessel(image, width, height, line, size, t, alpha) {
+    if (!alpha) return
+    const ratio = (image.naturalHeight || image.height) / height
+    const pixels = image.naturalWidth || image.width
+    for (let row = 0; row < 98; row += 2) {
+      const wave = Math.sin(row * .39 - t * 2.3) + .6 * Math.sin(row * .91 + t * 3.1)
+      const spread = size * Math.min(1, row / 18) * (3 + row * .065)
+      const src = line - Math.max(2, row * size * 1.19 + spread * wave)
+      ctx.globalAlpha = alpha * (.46 + .09 * wave) * (1 - row / 98)
+      ctx.drawImage(image, 0, src * ratio, pixels, 2 * ratio,
+        wave * spread, line + row * size, width, 2 * size + .5)
+    }
+    ctx.globalAlpha = alpha
+    ctx.drawImage(image, 0, 0, pixels, line * ratio, 0, 0, width, line)
+  }
+  // Short broken crests for the fallback canvas, sampled in river coordinates.
+  function wake(stern, waterline, direction, size, t, sky) {
+    ctx.strokeStyle = sky > .5 ? '#afd7f6' : '#fffbea'
+    for (let i = 0; i < 60; i++) {
+      const d = i * 8
+      const x = stern + direction * d * size
+      if (x < -20 || x > 1100) continue
+      const drift = 2 * Math.sin(.08 * x + t) + Math.cos(.14 * x - 2 * t)
+      for (const side of [-.073, 0, .106]) {
+        const y = waterline + (d * side + drift) * size
+        ctx.globalAlpha = (.54 + .38 * Math.sin(.28 * x + 14 * side - 2 * t))
+          * (side ? .38 * (1 - d / 480) : .78 * Math.exp(-.012 * d))
+        ctx.lineWidth = (side ? 2 : 7) * size
+        ctx.beginPath()
+        ctx.moveTo(x, y)
+        ctx.lineTo(x + direction * 8 * size, y + size * (side * 8 + Math.sin(x)))
+        ctx.stroke()
+      }
+    }
+  }
   return {
-    draw(t, sky, cabin, x, y, pitch, farX) {
+    draw(t, sky, cabin, x, y, pitch) {
       ctx.setTransform(1, 0, 0, 1, 0, 0)
       ctx.clearRect(0, 0, canvas.width, canvas.height)
       const scale = canvas.height / 284
       const ratio = day.naturalWidth / 1080
       function layer(image, alpha) {
         if (!alpha) return
-        ctx.globalAlpha = alpha
         for (let i = Math.ceil(75 * scale); i < canvas.height; i++) {
           const d = i / scale - 75
           const z = Math.log1p(d / 70) * 50
           const dx = (1 + d / 38) * (Math.sin(z - t * 1.6) + 0.5 * Math.cos(z * 2.3 + t))
+          ctx.globalAlpha = alpha
           ctx.drawImage(image, (10 + dx) * ratio, (346 + i / scale) * ratio,
             1060 * ratio, ratio / scale, 0, i, canvas.width, 1)
+          const bend = Math.sin(.055 * d - t * 1.32) + .56 * Math.sin(.74 * z - t * 2.2)
+          const windowY = 421 - d * (1.82 + .24 * Math.sin(z * 1.53 + t * 2))
+          ctx.globalAlpha = alpha * Math.min(d / 7, 1) * (1 - d / 210) * (.38 + .12 * bend)
+          ctx.drawImage(image, (20 + 11 * bend) * ratio, Math.max(0, windowY) * ratio,
+            1040 * ratio, 2 * ratio, 0, i, canvas.width, 1)
         }
       }
       if (sky < 1) layer(day, 1)
       layer(night, sky)
       ctx.setTransform(canvas.width / 1080, 0, 0, scale, 0, 0)
-      ctx.globalAlpha = 1
-      ctx.drawImage(launch, farX, 36 + Math.sin(1.9 * t), 240, 96)
+      wake(x + 244, 182, -1, 1, t, sky)
       for (const left of [x, x - crossing]) {
+        if (left > 930 || left < -710) continue
         ctx.save()
         ctx.translate(left + 420, y + 183)
         ctx.rotate(pitch)
-        if (cabin < 1) {
-          ctx.globalAlpha = 1
-          ctx.drawImage(ferryDay, -420, -183, 720, 284)
-        }
-        ctx.globalAlpha = cabin
-        ctx.drawImage(ferryNight, -420, -183, 720, 284)
+        ctx.translate(-420, -183)
+        if (cabin < 1) vessel(ferryDay, 720, 284, 186, 1, t, 1)
+        vessel(ferryNight, 720, 284, 186, 1, t, cabin)
         ctx.restore()
       }
     }
@@ -129,17 +179,7 @@ export function animateRiver(canvas, images) {
   let renderer, frame, last, width
   let seconds = 0
   let visible = false
-  let lastSplash = -1
 
-  function disturb(event) {
-    const tap = event.type === 'pointerdown'
-    if (!renderer?.splash || (!tap && (event.pointerType !== 'mouse' || seconds - lastSplash < .38))) return
-    const rect = canvas.getBoundingClientRect()
-    const y = (event.clientY - rect.top) * 284 / rect.height
-    if (y < 80) return
-    renderer.splash((event.clientX - rect.left) * 1080 / rect.width, y, seconds, tap ? 1 : .42)
-    lastSplash = seconds
-  }
 
   function paint(now) {
     if (last !== undefined) seconds += Math.min(now - last, 100) / 1000
@@ -151,10 +191,9 @@ export function animateRiver(canvas, images) {
     }
     // The cover's 1.2-second color transition never changes the boat's speed.
     const x = (135 + 29 * seconds) % crossing
-    const farX = 1210 - (29 * seconds) % crossing
     const heave = 1.35 * Math.sin(1.48 * seconds) + 0.48 * Math.sin(2.51 * seconds)
     const pitch = 0.004 * Math.sin(1.48 * seconds + 1.1) + 0.001 * Math.sin(2.51 * seconds)
-    renderer.draw(seconds, +sky.opacity, +cabin.opacity, x, heave, pitch, farX)
+    renderer.draw(seconds, +sky.opacity, +cabin.opacity, x, heave, pitch)
     if (!canvas.classList.contains('playing')) canvas.classList.add('playing')
     frame = requestAnimationFrame(paint)
   }
@@ -188,8 +227,7 @@ export function animateRiver(canvas, images) {
   }
   bounds.observe(canvas)
   view.observe(canvas.parentElement)
-  canvas.addEventListener('pointerdown', disturb, { passive: true })
-  canvas.addEventListener('pointermove', disturb, { passive: true })
+
   canvas.addEventListener('webglcontextlost', lost)
   canvas.addEventListener('webglcontextrestored', sync)
   reduced.addEventListener('change', sync)
@@ -198,8 +236,7 @@ export function animateRiver(canvas, images) {
     cancelAnimationFrame(frame)
     bounds.disconnect()
     view.disconnect()
-    canvas.removeEventListener('pointerdown', disturb)
-    canvas.removeEventListener('pointermove', disturb)
+
     canvas.removeEventListener('webglcontextlost', lost)
     canvas.removeEventListener('webglcontextrestored', sync)
     reduced.removeEventListener('change', sync)
