@@ -79,10 +79,10 @@ export const SIMULATED_USER_BY_ID = new Map(
   SIMULATED_REGISTERED_USERS.map(user => [user.id, user])
 )
 
-const locationReviews = []
-const locationCheckins = []
-const activityReviews = []
-const activityEnrollments = []
+export const DEMO_VISIT_IDS = new Map()
+const preferredEvents = new Map()
+// 保留原推荐样本中的活动选择，作为分配预设名额的优先顺序。
+const firstActivity = new Map()
 
 SIMULATED_REGISTERED_USERS.forEach((user, index) => {
   const preferredLocationPool = LOCATION_TEMPLATES.filter(location =>
@@ -96,68 +96,23 @@ SIMULATED_REGISTERED_USERS.forEach((user, index) => {
     ...shuffle(otherLocationPool).slice(0, 3)
   ]).slice(0, 5 + (index % 2))
 
-  selectedLocations.forEach((location, reviewIndex) => {
-    const prefersCategory = user.preferredCategories.includes(location.category)
-    const rating = prefersCategory
-      ? (reviewIndex % 2 === 0 ? 5 : 4)
-      : (reviewIndex % 4 === 0 ? 3 : 4)
-    const timestamp = Date.UTC(2026, 9, 1) + index * 3600000 + reviewIndex * 60000
-
-    locationReviews.push({
-      id: 400000 + index * 20 + reviewIndex,
-      locationId: location.id,
-      roleKey: user.id,
-      userName: user.name,
-      rating,
-      content: '',
-      timestamp,
-      simulated: true
-    })
-
-    if (rating >= 4 && reviewIndex < 2) {
-      locationCheckins.push({
-        id: 500000 + index * 10 + reviewIndex,
-        locationId: location.id,
-        roleKey: user.id,
-        timestamp,
-        simulated: true
-      })
-    }
-  })
-
-  user.preferredActivityTypes.slice(0, 2).forEach((type, typeIndex) => {
-    const activityId = pick(ACTIVITY_TYPE_IDS[type])
-    const timestamp = Date.UTC(2026, 9, 2) + index * 3600000 + typeIndex * 120000
-    activityReviews.push({
-      id: 600000 + index * 10 + typeIndex,
-      activityId,
-      roleKey: user.id,
-      userName: user.name,
-      rating: typeIndex === 0 ? 5 : 4,
-      content: '',
-      timestamp,
-      simulated: true
-    })
-  })
+  DEMO_VISIT_IDS.set(user.id, selectedLocations.map(location => location.id))
+  preferredEvents.set(user.id, user.preferredActivityTypes.slice(0, 2).map(type => pick(ACTIVITY_TYPE_IDS[type])))
 
   const enrollmentType = user.preferredActivityTypes[0]
-  activityEnrollments.push({
-    id: 700000 + index,
-    activityId: pick(ACTIVITY_TYPE_IDS[enrollmentType]),
-    roleKey: user.id,
-    userName: user.name,
-    timestamp: Date.UTC(2026, 9, 3) + index * 3600000,
-    simulated: true
-  })
+  firstActivity.set(user.id, pick(ACTIVITY_TYPE_IDS[enrollmentType]))
 })
 
-export const SIMULATED_LOCATION_REVIEWS = locationReviews
-export const SIMULATED_LOCATION_CHECKINS = locationCheckins
-export const SIMULATED_ACTIVITY_REVIEWS = activityReviews
-export const SIMULATED_ACTIVITY_ENROLLMENTS = activityEnrollments
-
-export const simulatedLocationCheckinsFor = (roleKey) =>
-  SIMULATED_LOCATION_CHECKINS.filter(checkin => checkin.roleKey === roleKey)
+export function rankedDemoUsers(activity) {
+  const randomForActivity = createRandom(activity.id)
+  return SIMULATED_REGISTERED_USERS.map(user => ({
+    user,
+    score: (firstActivity.get(user.id) === activity.id ? 4 : 0)
+      + (preferredEvents.get(user.id).includes(activity.id) ? 2 : 0)
+      + (user.preferredActivityTypes.includes(activity.type) ? 1 : 0)
+      + randomForActivity()
+  })).sort((a, b) => b.score - a.score).map(entry => entry.user)
+}
 
 export const pickRandomRegisteredUsers = (count = 5) => {
   const pool = [...SIMULATED_REGISTERED_USERS]

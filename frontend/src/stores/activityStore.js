@@ -3,11 +3,11 @@ import { ref, computed } from 'vue'
 import { fitUserCF } from '../utils/userCF.js'
 import { fitLowRankPreference } from '../utils/lowRankModel.js'
 import { buildCollaborativeSignal } from '../utils/cfBlend.js'
-import {
-  SIMULATED_ACTIVITY_REVIEWS,
-  SIMULATED_ACTIVITY_ENROLLMENTS,
-  SIMULATED_USER_BY_ID
-} from '../data/demoUsers.js'
+import { SIMULATED_USER_BY_ID } from '../data/demoUsers.js'
+import { seedActivityReviews } from '../data/demoHistory.js'
+import { materializeEnrollments } from '../data/demoEnrollments.js'
+import { nicknameOf } from './profileStore.js'
+import { useUserStore } from './userStore.js'
 
 const STORAGE_KEY = 'redcross_activity_state_v2'
 const DAY = 86400000
@@ -142,7 +142,7 @@ const buildSeed = () => {
         startTime: now - DAY * 20,
         endTime: now - DAY * 20 + 5 * 3600000,
         capacity: 300,
-        baseEnrolled: 264,
+        baseEnrolled: 100,
         organizerRole: 'admin',
         organizerName: '管理员',
         createdAt: now - DAY * 50
@@ -309,39 +309,48 @@ const normalizeActivity = (activity) => ({
 })
 
 const loadFromStorage = () => {
+  let stored
+  let writable = false
   try {
     const raw = localStorage.getItem(STORAGE_KEY)
-    if (!raw) {
-      const seed = buildSeed()
-      seed.activities = seed.activities.map(normalizeActivity)
-      return seed
-    }
-    const parsed = JSON.parse(raw)
-    if (!parsed || !Array.isArray(parsed.activities)) {
-      const seed = buildSeed()
-      seed.activities = seed.activities.map(normalizeActivity)
-      return seed
-    }
-    return {
-      activities: parsed.activities.map(normalizeActivity),
-      enrollments: parsed.enrollments || [],
-      reviews: parsed.reviews || []
-    }
+    if (raw) stored = JSON.parse(raw)
+    writable = !raw || Array.isArray(stored?.activities)
   } catch {
-    const seed = buildSeed()
-    seed.activities = seed.activities.map(normalizeActivity)
-    return seed
+    // 不覆盖无法读取的旧数据。
   }
+  const data = Array.isArray(stored?.activities) ? stored : buildSeed()
+  data.activities = data.activities.map(normalizeActivity)
+  data.enrollments ??= []
+  data.reviews ??= []
+  if (!data.demoReviewsSeeded || data.activities.some(activity => 'baseEnrolled' in activity)) {
+    materializeEnrollments(data)
+    seedActivityReviews(data)
+    if (writable) {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(data))
+      } catch (error) {
+        console.error('报名名单暂时仅在本次访问中可用', error)
+      }
+    }
+  }
+  return data
 }
 
 const state = ref(loadFromStorage())
+if (typeof window !== 'undefined') {
+  window.addEventListener('storage', event => {
+    if (event.key === STORAGE_KEY || event.key === null) state.value = loadFromStorage()
+  })
+}
 const statsOf = ratingIndex(computed(() => state.value.reviews), 'activityId')
 
 const persist = () => {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(state.value))
+    return true
   } catch (e) {
     console.error('保存活动数据失败', e)
+    return false
   }
 }
 
@@ -388,6 +397,7 @@ export const formatReviewTime = (ts) => {
 }
 
 export const useActivityStore = () => {
+  const { currentRoleKey, can } = useUserStore()
   const activities = computed(() => state.value.activities)
   const approvedActivities = computed(() =>
     state.value.activities.filter(activity => reviewStatusOf(activity) === 'approved')
@@ -406,19 +416,26 @@ export const useActivityStore = () => {
       { pending: 0, approved: 0, rejected: 0 }
     )
   )
-  const enrollments = computed(() => state.value.enrollments)
+  const enrollments = computed(() => state.value.enrollments.filter(e => e.roleKey === currentRoleKey.value))
   const reviews = computed(() => state.value.reviews)
 
   // ==============================
   // 报名
   // ==============================
-  const enrollmentsOf = (activityId) =>
-    state.value.enrollments.filter(e => e.activityId === Number(activityId))
+  const canViewRoster = (activityId) => {
+    const activity = activities.value.find(a => a.id === Number(activityId))
+    return !!activity && (can('moderate') ||
+      (can('publishActivity') && activity.organizerRole === currentRoleKey.value))
+  }
+
+  const enrollmentsOf = (activityId) => canViewRoster(activityId)
+    ? state.value.enrollments.filter(e => e.activityId === Number(activityId))
+    : []
 
   const enrolledCount = (activityId) => {
     const act = state.value.activities.find(a => a.id === Number(activityId))
     if (!act) return 0
-    return (act.baseEnrolled || 0) + enrollmentsOf(activityId).length
+    return state.value.enrollments.filter(e => e.activityId === act.id).length
   }
 
   const isEnrolled = (activityId, roleKey) =>
@@ -437,7 +454,7 @@ export const useActivityStore = () => {
       id: nextId(state.value.enrollments),
       activityId: Number(activityId),
       roleKey,
-      userName: details.fullName || details.userName || '',
+      userName: nicknameOf(roleKey, details.userName || ''),
       fullName: details.fullName || details.userName || '',
       phone: details.phone || '',
       emergencyContact: details.emergencyContact || '',
@@ -446,8 +463,23 @@ export const useActivityStore = () => {
       consentedAt: details.consentedAt || Date.now(),
       timestamp: Date.now()
     })
-    persist()
-    return true
+    if (persist()) return true
+    state.value.enrollments.pop()
+    return false
+  }
+
+  const updateEnrollment = (activityId, roleKey, details) => {
+    const activity = state.value.activities.find(a => a.id === Number(activityId))
+    const list = state.value.enrollments
+    const index = list.findIndex(e => e.activityId === Number(activityId) && e.roleKey === roleKey)
+    if (index < 0 || !activity || activityStatus(activity) === 'ended') return false
+    const { fullName, phone, emergencyContact, emergencyPhone, notes } = details
+    if (!fullName?.trim() || !/^1\d{10}$/.test(phone)) return false
+    const previous = list[index]
+    list[index] = { ...previous, fullName, phone, emergencyContact, emergencyPhone, notes }
+    if (persist()) return true
+    list[index] = previous
+    return false
   }
 
   const cancelEnroll = (activityId, roleKey) => {
@@ -455,9 +487,14 @@ export const useActivityStore = () => {
       e => e.activityId === Number(activityId) && e.roleKey === roleKey
     )
     if (idx < 0) return false
-    state.value.enrollments.splice(idx, 1)
-    persist()
-    return true
+    const [previous] = state.value.enrollments.splice(idx, 1)
+    const reviewIndex = state.value.reviews.findIndex(r =>
+      r.enrollmentId === previous.id && r.roleKey === roleKey && r.activityId === previous.activityId)
+    const linked = reviewIndex < 0 ? null : state.value.reviews.splice(reviewIndex, 1)[0]
+    if (persist()) return true
+    if (linked) state.value.reviews.splice(reviewIndex, 0, linked)
+    state.value.enrollments.splice(idx, 0, previous)
+    return false
   }
 
   // ==============================
@@ -478,6 +515,9 @@ export const useActivityStore = () => {
     const act = state.value.activities.find(a => a.id === Number(activityId))
     if (!act || reviewStatusOf(act) !== 'approved') return false
     if (myReviewOf(activityId, roleKey)) return false
+    if (SIMULATED_USER_BY_ID.has(roleKey)) {
+      return activityStatus(act) === 'ended' && isEnrolled(activityId, roleKey)
+    }
     if (activityStatus(act) === 'ended') return true
     return isEnrolled(activityId, roleKey)
   }
@@ -488,7 +528,13 @@ export const useActivityStore = () => {
     const idx = state.value.reviews.findIndex(
       r => r.activityId === Number(activityId) && r.roleKey === roleKey
     )
+    const simulated = SIMULATED_USER_BY_ID.has(roleKey)
+    const enrollment = simulated && state.value.enrollments.find(
+      e => e.activityId === Number(activityId) && e.roleKey === roleKey
+    )
+    if (simulated && idx < 0 && !canReview(activityId, roleKey)) return false
     const record = {
+      ...(enrollment ? { simulated: true, enrollmentId: enrollment.id } : {}),
       id: idx >= 0 ? state.value.reviews[idx].id : nextId(state.value.reviews),
       activityId: Number(activityId),
       roleKey,
@@ -497,18 +543,20 @@ export const useActivityStore = () => {
       content: (content || '').trim(),
       timestamp: Date.now()
     }
-    if (idx >= 0) state.value.reviews.splice(idx, 1, record)
-    else state.value.reviews.unshift(record)
-    persist()
-    return true
+    const index = Math.max(idx, 0)
+    const previous = state.value.reviews.splice(index, idx >= 0 ? 1 : 0, record)
+    if (persist()) return true
+    state.value.reviews.splice(index, 1, ...previous)
+    return false
   }
 
   const removeReview = (reviewId) => {
     const idx = state.value.reviews.findIndex(r => r.id === Number(reviewId))
     if (idx < 0) return false
-    state.value.reviews.splice(idx, 1)
-    persist()
-    return true
+    const [previous] = state.value.reviews.splice(idx, 1)
+    if (persist()) return true
+    state.value.reviews.splice(idx, 0, previous)
+    return false
   }
 
   // ==============================
@@ -528,7 +576,6 @@ export const useActivityStore = () => {
       startTime: payload.startTime,
       endTime: payload.endTime,
       capacity,
-      baseEnrolled: 0,
       organizerRole: organizer.roleKey,
       organizerName: organizer.userName,
       reviewStatus: 'pending',
@@ -591,7 +638,7 @@ export const useActivityStore = () => {
     }
 
     const items = Object.values(TYPE_INDEX).map(id => ({ id }))
-    const explicit = [...state.value.reviews, ...SIMULATED_ACTIVITY_REVIEWS]
+    const explicit = state.value.reviews
       .map(r => ({ ...r, typeIndex: typeIndexOf(r.activityId) }))
       .filter(r => r.typeIndex)
       .map(r => ({
@@ -600,20 +647,11 @@ export const useActivityStore = () => {
         rating: r.rating,
         timestamp: r.timestamp
       }))
-    const implicit = [...state.value.enrollments, ...SIMULATED_ACTIVITY_ENROLLMENTS]
-      .map(e => ({ ...e, typeIndex: typeIndexOf(e.activityId) }))
-      .filter(e => e.typeIndex)
-      .map(e => ({ locationId: e.typeIndex, timestamp: e.timestamp }))
+    const implicit = state.value.enrollments
+      .map(e => ({ locationId: typeIndexOf(e.activityId), roleKey: e.roleKey, timestamp: e.timestamp }))
+      .filter(e => e.locationId)
 
-    // 角色名优先取真实记录里的署名，缺失时退回角色 key
-    const roleNameOf = (key) => {
-      const simulatedName = SIMULATED_USER_BY_ID.get(key)?.name
-      if (simulatedName) return simulatedName
-      const record =
-        state.value.reviews.find(r => r.roleKey === key) ||
-        state.value.enrollments.find(e => e.roleKey === key)
-      return record?.userName || key
-    }
+    const roleNameOf = key => nicknameOf(key)
 
     const userCF = fitUserCF({
       locations: items,
@@ -652,10 +690,8 @@ export const useActivityStore = () => {
   const recommend = (roleKey, limit = 4) => {
     const now = Date.now()
 
-    const allEnrollments = [...state.value.enrollments, ...SIMULATED_ACTIVITY_ENROLLMENTS]
-    const allReviews = [...state.value.reviews, ...SIMULATED_ACTIVITY_REVIEWS]
-    const myEnrollments = allEnrollments.filter(e => e.roleKey === roleKey)
-    const myReviews = allReviews.filter(r => r.roleKey === roleKey)
+    const myEnrollments = state.value.enrollments.filter(e => e.roleKey === roleKey)
+    const myReviews = state.value.reviews.filter(r => r.roleKey === roleKey)
     const isColdStart = myEnrollments.length === 0 && myReviews.length === 0
     const weights = isColdStart ? ACTIVITY_COLD_START_WEIGHTS : ACTIVITY_RECO_WEIGHTS
 
@@ -677,10 +713,7 @@ export const useActivityStore = () => {
     const candidates = state.value.activities.filter(a => {
       if (reviewStatusOf(a) !== 'approved') return false
       if (activityStatus(a) === 'ended') return false
-      const enrolled =
-        isEnrolled(a.id, roleKey) ||
-        allEnrollments.some(e => e.activityId === a.id && e.roleKey === roleKey)
-      return !enrolled
+      return !isEnrolled(a.id, roleKey)
     })
 
     // 3. 协同过滤信号（冷启动时跳过，省掉无意义训练）
@@ -800,11 +833,13 @@ export const useActivityStore = () => {
     pendingActivities,
     activityReviewStats,
     enrollments,
+    canViewRoster,
     reviews,
     enrollmentsOf,
     enrolledCount,
     isEnrolled,
     enroll,
+    updateEnrollment,
     cancelEnroll,
     reviewsOf,
     statsOf,

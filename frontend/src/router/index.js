@@ -3,6 +3,8 @@ import { useUserStore } from '../stores/userStore'
 import { installPortalTransitions } from './portalTransitions'
 
 const routes = [
+  { path: '/profile', name: 'Profile', component: () => import('../views/Profile.vue') },
+  { path: '/register', name: 'Register', component: () => import('../views/Register.vue') },
   {
     path: '/',
     name: 'Home',
@@ -81,6 +83,7 @@ const router = createRouter({
 router.beforeEach((to) => {
   const { currentRoleKey } = useUserStore()
 
+  if (to.name === 'Profile') return true
   if (to.meta.adminOnly) {
     if (currentRoleKey.value === 'admin') return true
     return { path: '/', replace: true }

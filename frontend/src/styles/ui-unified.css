@@ -68,17 +68,14 @@ html:root body, :root body #app, :root #app .app-container {
 }
 :root #app :is(button,input,textarea,select,table) { font-variant-numeric: tabular-nums; }
 :root #app :is(a,button,input,textarea,summary):focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
-:root #app .app-container .role-switcher .role-trigger {
-  display: flex; align-items: center; gap: 8px; background: none; padding: 0;
-  border: none; box-shadow: none; color: var(--ink); min-height: 40px;
-}
-:root #app .role-trigger .trigger-avatar { background: var(--tint); color: var(--accent); width: 34px; height: 34px; border-radius: 50%; box-shadow: none; }
-:root #app .role-trigger :is(.trigger-name,.trigger-caret) { color: var(--ink); font-size: 14px; }
-@media (max-width: 1000px) {
-  :root #app .role-trigger :is(.trigger-text,.trigger-caret) { display: none; }
-}
-
 /* Main page headings */
+#app .roster-trigger {
+  display:inline-flex; align-items:center; justify-content:center; gap:6px;
+  width:fit-content; padding:8px 13px; min-height:36px; border:0; border-radius:8px;
+  background:var(--tint); color:var(--accent); box-shadow:none; font-size:13px;
+  font-weight:650; white-space:nowrap; cursor:pointer;
+}
+#app .roster-trigger:hover {box-shadow:inset 0 0 0 1px var(--accent)}
 :root #app .main-content :is(.map-page,.routes-page,.museum-page,.act-page,.checkins,.places-page) {
   padding-block: 0;
   gap: 16px;
@@ -318,7 +315,6 @@ html:root body, :root body #app, :root #app .app-container {
 :root #app .main-content :is(.route-package-category,.route-package-tags > span,.pc-side-era,.m-loc-era) { color: var(--accent); background: var(--soft); }
 :root #app .main-content :is(.pc-empty-secondary,.m-empty-secondary) { background: var(--soft); color: var(--accent); }
 :root #app .main-content :is(.loc-modal,.act-modal,.modal-card,.review-modal,.create-modal,.pl-modal,.upload-modal,.confirm-box),
-:root #overlay-root .role-panel { background: var(--paper); color: var(--ink); border-color: var(--line); }
 :root #app .main-content :is(.loc-banner,.act-modal-banner,.pl-banner) { background: var(--jujube); color: var(--on-wine); }
 :root #app .main-content :is(.loc-banner,.act-modal-banner,.pl-banner) :is(h2,h3,.banner-title,.loc-banner-title) { color: var(--on-wine); }
 :root #app .main-content :is(.act-page,.checkins,.museum-page,.map-page,.routes-page) :focus-visible { outline-offset: 2px; }

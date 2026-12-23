@@ -76,6 +76,9 @@
             <strong>{{ activity.title }}</strong>
             <span>{{ activity.venue }} · {{ formatActivityTime(activity.startTime) }}</span>
             <small v-if="activity.reviewNote">审核意见：{{ activity.reviewNote }}</small>
+            <button class="roster-trigger" aria-haspopup="dialog" @click="rosterId = activity.id">
+              <AppIcon name="users" size="16" />报名名单
+            </button>
           </div>
         </article>
       </div>
@@ -88,7 +91,7 @@
       <div class="reco-head">
         <div class="reco-head-left">
           <span class="reco-title"><AppIcon name="compass" size="15" /> 为你推荐</span>
-          <span class="reco-badge">{{ currentUser.name }}</span>
+          <UserSignature class="reco-badge" :account-key="currentRoleKey" :size="18" />
         </div>
       </div>
 
@@ -145,6 +148,8 @@
     <div class="act-filters" :class="{ 'is-mobile': isMobile }">
       <div class="filter-group">
         <span class="filter-label">状态</span>
+        <button v-if="can('publishActivity')" class="filter-chip" :class="{active: mineOnly}"
+          :aria-pressed="mineOnly" @click="mineOnly = !mineOnly">我发布的</button>
         <button
           v-for="s in statusFilters"
           :key="s.key"
@@ -171,15 +176,13 @@
          活动列表
          ============================== -->
     <div class="act-list" :class="isMobile ? 'is-mobile' : 'is-pc'">
-      <button
+      <article
         v-for="act in filteredActivities"
         :key="act.id"
         class="act-card"
         :class="{ 'is-ended': activityStatus(act) === 'ended' }"
-        @click="openDetail(act)"
       >
-
-        <div class="act-card-body">
+        <button class="act-card-body" @click="openDetail(act)">
           <div class="act-card-top">
             <span class="act-type">
               <AppIcon :name="typeOf(act.type).icon" size="11" /> {{ typeOf(act.type).label }}
@@ -221,14 +224,18 @@
             </span>
             <span v-else-if="activityTimeHint(act)" class="act-tag-hint">{{ activityTimeHint(act) }}</span>
           </div>
-        </div>
-      </button>
+        </button>
+        <button v-if="canViewRoster(act.id)" class="roster-trigger" aria-haspopup="dialog" @click="rosterId = act.id">
+          <AppIcon name="users" size="16" />报名名单
+        </button>
+      </article>
 
       <div v-if="!filteredActivities.length" class="act-empty">
         没有符合条件的活动
       </div>
     </div>
 
+    <EnrollmentRoster v-if="rosterId" :activity-id="rosterId" @close="rosterId = null" />
     <!-- ==============================
          活动详情弹窗
          ============================== -->
@@ -277,13 +284,16 @@
                     {{ enrolledCount(detailAct.id) }} / {{ detailAct.capacity }} 人
                     <span v-if="enrolledCount(detailAct.id) >= detailAct.capacity" class="detail-full">已满</span>
                   </div>
+                  <button v-if="canViewRoster(detailAct.id)" class="roster-trigger" aria-haspopup="dialog" @click="rosterId = detailAct.id">
+                    <AppIcon name="users" size="16" />报名名单
+                  </button>
                 </div>
               </div>
               <div class="detail-info-row">
                 <span class="detail-icon"><AppIcon name="building" size="15" /></span>
                 <div>
                   <div class="detail-label">发布方</div>
-                  <div class="detail-value">{{ detailAct.organizerName }}</div>
+                  <div class="detail-value"><UserSignature :account-key="detailAct.organizerRole" :fallback="detailAct.organizerName" /></div>
                 </div>
               </div>
             </div>
@@ -298,6 +308,7 @@
                 </div>
                 <span class="enroll-step">01 / 02</span>
               </div>
+              <EnrollmentDefaults :form="enrollForm" @fill="Object.assign(enrollForm, $event)" />
               <div class="enroll-grid">
                 <label class="field"><span class="field-label">真实姓名 <b>*</b></span><input v-model.trim="enrollForm.fullName" class="field-input" autocomplete="name" placeholder="请输入姓名" /></label>
                 <label class="field">
@@ -341,7 +352,7 @@
               </div>
 
               <!-- 写评价 -->
-              <div v-if="canReview(detailAct.id, currentRoleKey)" class="review-form">
+              <div v-if="can('review') && canReview(detailAct.id, currentRoleKey)" class="review-form">
                 <div class="review-form-head">
                   <span class="review-form-label">我的评分</span>
                   <StarRating v-model="draftRating" size="normal" />
@@ -359,16 +370,17 @@
               </div>
 
               <div v-else-if="myReview" class="review-mine-tip">
-                <span class="mine-avatar" :style="{ background: currentUser.color }">
-                  <AppIcon :name="currentUser.icon" size="14" />
-                </span>
-                <span>你已给出 <strong>{{ myReview.rating }} 星</strong> 评级</span>
+                <UserAvatar class="mine-avatar" :account-key="currentRoleKey" />
+                <span>{{ nicknameOf(currentRoleKey) }} 已给出 <strong>{{ myReview.rating }} 星</strong> 评级</span>
               </div>
 
               <div v-else-if="!can('review')" class="review-lock-tip">
-                <AppIcon name="user" size="14" /> 当前为「{{ currentUser.name }}」，切换到「注册用户」或「志愿者」后可评级
+                <AppIcon name="user" size="14" /> <router-link to="/register">登录</router-link>后可评级
               </div>
 
+              <div v-else-if="currentUser.simulated" class="review-lock-tip">
+                <AppIcon name="bookmark" size="13" /> 仅可评价本人已报名且已结束的活动
+              </div>
               <div v-else-if="activityStatus(detailAct) !== 'ended'" class="review-lock-tip">
                 <AppIcon name="bookmark" size="13" /> 报名并参与活动后即可评级
               </div>
@@ -377,10 +389,9 @@
               <div class="review-list">
                 <div v-for="r in detailReviews" :key="r.id" class="review-item">
                   <div class="review-item-head">
-                    <span class="review-avatar" :style="{ background: roleOf(r.roleKey).color }">
-                      <AppIcon :name="roleOf(r.roleKey).icon" size="14" />
-                    </span>
-                    <span class="review-user">{{ r.userName }}</span>
+                    <UserAvatar class="review-avatar" :account-key="r.roleKey" />
+                    <span class="review-user">{{ nicknameOf(r.roleKey, r.userName) }}</span>
+                    <small v-if="r.simulated">模拟评价</small>
                     <StarRating :model-value="r.rating" readonly size="small" />
                     <span class="review-time">{{ formatReviewTime(r.timestamp) }}</span>
                     <button v-if="can('moderate')" class="review-del" @click="deleteReview(r.id)">删除</button>
@@ -397,7 +408,7 @@
               v-if="!can('enrollActivity')"
               class="btn-enroll disabled"
               disabled
-            >切换角色后可报名</button>
+            >登录后可报名</button>
 
             <template v-else-if="isEnrolled(detailAct.id, currentRoleKey)">
               <button class="btn-enroll joined" @click="doCancelEnroll">
@@ -505,6 +516,11 @@
 </template>
 
 <script setup>
+import UserAvatar from '../components/UserAvatar.vue'
+import UserSignature from '../components/UserSignature.vue'
+import EnrollmentRoster from '../components/EnrollmentRoster.vue'
+import { nicknameOf, useProfileStore } from '../stores/profileStore'
+import EnrollmentDefaults from '../components/EnrollmentDefaults.vue'
 import { ref, computed, nextTick, onBeforeUnmount } from 'vue'
 import {
   useActivityStore,
@@ -520,17 +536,19 @@ import {
   formatReviewTime,
   isValidCapacity
 } from '../stores/activityStore'
-import { useUserStore, ROLES } from '../stores/userStore'
+import { useUserStore } from '../stores/userStore'
 import { useViewport } from '../composables/useViewport'
 import StarRating from '../components/StarRating.vue'
 import GuideArt from '../components/GuideArt.vue'
 
 const { isMobile } = useViewport()
 const { currentRoleKey, currentUser, can } = useUserStore()
+const { enrollmentContact } = useProfileStore()
 
 const {
   activities: allActivities,
   approvedActivities: activities,
+  canViewRoster,
   enrolledCount,
   isEnrolled,
   enroll,
@@ -559,6 +577,8 @@ const myReviewActivities = computed(() =>
 // 筛选
 // ==============================
 const activeStatus = ref('all')
+const rosterId = ref(null)
+const mineOnly = ref(false)
 const activeType = ref('all')
 
 const statusFilters = [
@@ -586,6 +606,7 @@ const statusCount = computed(() => {
 const filteredActivities = computed(() => {
   return activities.value
     .filter(a => {
+      if (mineOnly.value && a.organizerRole !== currentRoleKey.value) return false
       if (activeStatus.value !== 'all' && activityStatus(a) !== activeStatus.value) return false
       if (activeType.value !== 'all' && a.type !== activeType.value) return false
       return true
@@ -638,7 +659,6 @@ const fillPercent = (act) => {
   return Math.min(100, Math.round((enrolledCount(act.id) / act.capacity) * 100))
 }
 
-const roleOf = (key) => ROLES.find(r => r.key === key) || ROLES[3]
 
 // ==============================
 // 详情
@@ -647,14 +667,14 @@ const detailAct = ref(null)
 const enrollPanel = ref(null)
 const draftRating = ref(0)
 const draftContent = ref('')
-const showEnrollForm = ref(false)
+const enrollForm = ref(null)
+const showEnrollForm = computed(() => !!enrollForm.value)
 const consentRead = ref(false)
 const consentChecked = ref(false)
 const enrollError = ref('')
 const consentBody = ref(null)
-const enrollForm = ref({ fullName: '', phone: '', emergencyContact: '', emergencyPhone: '', notes: '' })
 const phoneLengthInvalid = computed(() => {
-  const phone = enrollForm.value.phone.trim()
+  const phone = enrollForm.value?.phone.trim() || ''
   return phone.length > 0 && !/^1\d{10}$/.test(phone)
 })
 const canSubmitEnroll = computed(() =>
@@ -678,27 +698,29 @@ const openDetail = (act) => {
   detailAct.value = act
   draftRating.value = 0
   draftContent.value = ''
-  showEnrollForm.value = false
-  consentRead.value = false
-  consentChecked.value = false
-  enrollError.value = ''
-  enrollForm.value = { fullName: currentUser.value.name === '注册用户' || currentUser.value.name === '志愿者' ? '' : currentUser.value.name, phone: '', emergencyContact: '', emergencyPhone: '', notes: '' }
   document.body.style.overflow = 'hidden'
 }
 
 const openEnrollForm = async () => {
-  showEnrollForm.value = true
+  enrollForm.value = {
+    fullName: '', phone: '', emergencyContact: '', emergencyPhone: '', notes: '',
+    ...enrollmentContact.value
+  }
+  consentRead.value = false
+  consentChecked.value = false
+  enrollError.value = ''
   await nextTick()
-  enrollPanel.value?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+  enrollPanel.value?.scrollIntoView({ behavior: 'smooth', block: 'start' })
 }
 
 const closeDetail = () => {
+  enrollForm.value = null
   detailAct.value = null
   document.body.style.overflow = ''
 }
 
 const doEnroll = () => {
-  if (!detailAct.value || !can('enrollActivity')) return
+  if (!detailAct.value || !enrollForm.value || !can('enrollActivity')) return
   if (!enrollForm.value.fullName.trim()) { enrollError.value = '请填写真实姓名'; return }
   if (!/^1\d{10}$/.test(enrollForm.value.phone.trim())) { enrollError.value = '请填写有效的 11 位手机号'; return }
   if (!consentRead.value || !consentChecked.value) { enrollError.value = '请完整阅读并同意参与须知'; return }
@@ -708,7 +730,7 @@ const doEnroll = () => {
   })
   if (ok) {
     enrollError.value = ''
-    showEnrollForm.value = false
+    enrollForm.value = null
     activityNotice.value = '报名已提交，请留意活动通知'
     window.clearTimeout(activityNoticeTimer)
     activityNoticeTimer = window.setTimeout(() => { activityNotice.value = '' }, 3200)
@@ -724,14 +746,15 @@ const onConsentScroll = (event) => {
 
 const doCancelEnroll = () => {
   if (!detailAct.value) return
+  if (myReview.value?.enrollmentId && !window.confirm('删除这条报名记录也会删除关联的模拟评价，是否继续？')) return
   cancelEnroll(detailAct.value.id, currentRoleKey.value)
 }
 
 const submitReview = () => {
-  if (!detailAct.value || !draftRating.value) return
+  if (!can('review') || !detailAct.value || !draftRating.value) return
   addReview(detailAct.value.id, {
     roleKey: currentRoleKey.value,
-    userName: currentUser.value.name,
+    userName: nicknameOf(currentRoleKey.value),
     rating: draftRating.value,
     content: draftContent.value
   })
@@ -836,7 +859,7 @@ const submitCreate = () => {
       endTime: end,
       capacity: f.capacity
     },
-    { roleKey: currentRoleKey.value, userName: currentUser.value.name }
+    { roleKey: currentRoleKey.value, userName: nicknameOf(currentRoleKey.value) }
   )
   if (!createdId) { formError.value = '请填写有效的活动名额'; return }
   activityNotice.value = '活动已提交，等待管理员审核'
@@ -1343,6 +1366,7 @@ onBeforeUnmount(() => {
 
 .act-card {
   position: relative;
+  flex-direction: column;
   display: flex;
   text-align: left;
   background: #fff;
@@ -1365,7 +1389,17 @@ onBeforeUnmount(() => {
   opacity: 0.78;
 }
 
+.act-card > .roster-trigger {margin:0 16px 14px; align-self:flex-start}
+.detail-info-row .roster-trigger {margin-top:6px}
 .act-card-body {
+  width:100%;
+  color:inherit;
+  text-align:left;
+  font:inherit;
+  background:none;
+  border:none;
+  box-shadow:none;
+  cursor:pointer;
   flex: 1;
   min-width: 0;
   padding: 15px 17px;
@@ -1834,17 +1868,7 @@ onBeforeUnmount(() => {
   color: #2e7d32;
 }
 
-.mine-avatar {
-  width: 22px;
-  height: 22px;
-  min-width: 22px;
-  border-radius: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 11px;
-  color: #fff;
-}
+.review-mine-tip { overflow-wrap:anywhere; }
 
 .review-lock-tip {
   background: rgba(120, 144, 156, 0.08);
@@ -1876,19 +1900,9 @@ onBeforeUnmount(() => {
   margin-bottom: 5px;
 }
 
-.review-avatar {
-  width: 21px;
-  height: 21px;
-  min-width: 21px;
-  border-radius: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 10.5px;
-  color: #fff;
-}
-
 .review-user {
+  overflow-wrap: anywhere;
+  min-width: 0;
   font-size: 12px;
   font-weight: 700;
   color: #32181f;

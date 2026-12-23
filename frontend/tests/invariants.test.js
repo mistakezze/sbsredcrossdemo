@@ -7,8 +7,9 @@ import { useTypewriter } from '../src/composables/useTypewriter.js'
 import { localItinerary } from '../src/utils/localItinerary.js'
 
 // In-memory fixture. Never read or mutate the browser profile.
+const storage = new Map()
 Object.defineProperty(globalThis, 'localStorage', {
-  value: { getItem: () => null, setItem: () => {} }, configurable: true
+  value: { getItem: key => storage.get(key) ?? null, setItem: (key, value) => storage.set(key, value) }, configurable: true
 })
 const { useReviewStore } = await import('../src/stores/reviewStore.js')
 const { useCheckinStore } = await import('../src/stores/checkinStore.js')
@@ -77,6 +78,10 @@ test('activity capacity accepts only whole seats from 1 through 999', () => {
 })
 
 test('enrollment transitions preserve capacity and membership for all reachable small groups', t => {
+  const { currentRoleKey, setRole } = useUserStore()
+  const original = currentRoleKey.value
+  setRole('venue')
+  t.after(() => setRole(original))
   const now = 1700000000000
   t.mock.timers.enable({ apis: ['Date'], now })
   const db = useActivityStore()
@@ -116,6 +121,116 @@ test('enrollment transitions preserve capacity and membership for all reachable 
   t.mock.timers.tick(2)
   assert.equal(db.enroll(ended, 'a'), false)
   db.removeActivity(ended)
+})
+
+test('activity rosters are restricted to their publisher and administrators; seat counts stay public', t => {
+  const { currentRoleKey, setRole } = useUserStore()
+  const initial = currentRoleKey.value
+  t.after(() => setRole(initial))
+  const db = useActivityStore()
+  const count = db.enrolledCount(2002)
+  for (const role of ['guest','member','volunteer','registered_001','venue','admin']) {
+    assert.ok(setRole(role))
+    assert.equal(db.enrolledCount(2002), count)
+    assert.equal(db.canViewRoster(2001), role === 'admin')
+    assert.equal(db.canViewRoster(2002), ['venue','admin'].includes(role))
+    assert.equal(db.canViewRoster(-1), false)
+    assert.equal(db.enrollmentsOf(2002).length, ['venue','admin'].includes(role) ? 53 : 0)
+    assert.ok(db.enrollments.value.every(row => row.roleKey === role))
+  }
+})
+
+test('every preset seat is a complete unique signup belonging to a demo account', t => {
+  const db = useActivityStore()
+  const { currentRoleKey, setRole } = useUserStore()
+  const initial = currentRoleKey.value
+  t.after(() => setRole(initial))
+  setRole('admin')
+  const expected = [41,53,27,96,89,100,12,35,30,20]
+  const registered = new Map(SIMULATED_REGISTERED_USERS.map(user => [user.id, user]))
+  const ids = new Set()
+  for (const [i, count] of expected.entries()) {
+    const activity = db.activities.value.find(item => item.id === 2001 + i)
+    const rows = db.enrollmentsOf(activity.id)
+    assert.equal(db.enrolledCount(activity.id), count)
+    assert.equal(rows.length, count)
+    assert.equal(new Set(rows.map(row => row.roleKey)).size, count)
+    assert.ok(count <= activity.capacity)
+    for (const row of rows) {
+      ids.add(row.id)
+      assert.ok(row.timestamp >= activity.createdAt && row.timestamp < activity.startTime)
+      assert.ok(row.fullName && row.notes && row.emergencyContact && row.consentedAt)
+      assert.match(row.phone, /^1\d{10}$/)
+      assert.match(row.emergencyPhone, /^1\d{10}$/)
+      if (row.roleKey.startsWith('registered_')) {
+        assert.equal(registered.get(row.roleKey).name, row.fullName)
+      }
+    }
+  }
+  assert.equal(ids.size, 503)
+  assert.equal(db.activities.value.find(item => item.id === 2006).capacity, 300)
+  for (const key of registered.keys()) {
+    setRole(key)
+    assert.ok(db.enrollments.value.some(row => row.activityId === 2006))
+  }
+})
+
+test('legacy seat migration preserves submitted data and never replaces cancelled seats', async () => {
+  const { materializeEnrollments } = await import('../src/data/demoEnrollments.js')
+  const existing = [
+    { id:42, activityId:2006, roleKey:'registered_001', fullName:'已有姓名', notes:'保留' },
+    { id:43, activityId:2006, roleKey:'member', fullName:'其他报名' }
+  ]
+  const data = {
+    activities:[{ id:2006, type:'fundraiser', capacity:300, baseEnrolled:264, createdAt:10, startTime:5000 }],
+    enrollments:structuredClone(existing)
+  }
+  materializeEnrollments(data, 4000)
+  assert.equal(data.enrollments.length, 101)
+  assert.deepEqual(data.enrollments.slice(0,2), existing)
+  assert.equal(new Set(data.enrollments.map(row => row.roleKey)).size, 101)
+  data.enrollments.pop()
+  const reloaded = JSON.parse(JSON.stringify(data))
+  materializeEnrollments(reloaded, 4500)
+  assert.deepEqual(reloaded, data)
+})
+
+test('demo comments reference real visits and completed registrations for the same account', t => {
+  const { currentRoleKey, setRole } = useUserStore()
+  const initial = currentRoleKey.value
+  t.after(() => setRole(initial))
+  const visits = useCheckinStore()
+  const locations = useReviewStore()
+  const activities = useActivityStore()
+  const placeRows = locations.reviews.value.filter(row => row.simulated)
+  const eventRows = activities.reviews.value.filter(row => row.simulated)
+  for (const rows of [placeRows,eventRows]) {
+    assert.equal(new Set(rows.map(row => row.id)).size, rows.length)
+    assert.equal(new Set(rows.map(row => row.roleKey)).size, 100)
+    assert.equal(new Set(rows.map(row => row.rating)).size, 5)
+    assert.ok(rows.every(row => row.content.trim() && row.timestamp <= Date.now()))
+  }
+  for (const user of SIMULATED_REGISTERED_USERS) {
+    setRole(user.id)
+    const seen = visits.checkins.value
+    assert.ok(seen.length >= 5 && seen.every(row => row.note && row.locationName && row.checkinTime))
+    assert.equal(new Set(seen.map(row => row.locationId)).size, seen.length)
+    const posts = placeRows.filter(row => row.roleKey === user.id)
+    assert.equal(new Set(posts.map(row => row.locationId)).size, posts.length)
+    for (const review of posts) {
+      const visit = seen.find(row => row.locationId === review.locationId)
+      assert.ok(visit && visit.timestamp <= review.timestamp)
+    }
+    const ratings = eventRows.filter(row => row.roleKey === user.id)
+    assert.equal(new Set(ratings.map(row => row.activityId)).size, ratings.length)
+    for (const review of ratings) {
+      const event = activities.activities.value.find(item => item.id === review.activityId)
+      const entry = activities.enrollments.value.find(item => item.id === review.enrollmentId)
+      assert.equal(entry.activityId, event.id)
+      assert.ok(entry.timestamp < event.endTime && event.endTime < review.timestamp)
+    }
+    assert.equal(activities.canReview(2001, user.id), false)
+  }
 })
 
 test('Shanghai coordinates round-trip and spherical distances stay finite, including antipodes', () => {

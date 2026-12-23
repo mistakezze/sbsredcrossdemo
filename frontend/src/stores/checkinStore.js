@@ -1,12 +1,19 @@
-import { ref, computed } from 'vue'
+import './demoVisits.js'
+import { ref, computed, watch } from 'vue'
 import { useLocationStore } from './locationStore.js'
 import { nextId } from '../utils/records.js'
 
-const STORAGE_KEY = 'redcross_checkins'
+import { useUserStore } from './userStore.js'
+
+const { currentRoleKey } = useUserStore()
+// 旧版本未区分身份，沿用原默认注册用户的存储键。
+const storageKey = computed(() => currentRoleKey.value === 'member'
+  ? 'redcross_checkins'
+  : 'redcross_checkins_' + currentRoleKey.value)
 
 const loadFromStorage = () => {
   try {
-    const data = localStorage.getItem(STORAGE_KEY)
+    const data = localStorage.getItem(storageKey.value)
     const records = data ? JSON.parse(data) : []
     return Array.isArray(records) ? records : []
   } catch {
@@ -15,12 +22,20 @@ const loadFromStorage = () => {
 }
 
 const checkinsRef = ref(loadFromStorage())
+watch(currentRoleKey, () => { checkinsRef.value = loadFromStorage() }, { flush: 'sync' })
+if (typeof window !== 'undefined') {
+  window.addEventListener('storage', event => {
+    if (event.key === storageKey.value || event.key === null) checkinsRef.value = loadFromStorage()
+  })
+}
 
 const saveToStorage = () => {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(checkinsRef.value))
+    localStorage.setItem(storageKey.value, JSON.stringify(checkinsRef.value))
+    return true
   } catch (e) {
     console.error('保存打卡记录失败', e)
+    return false
   }
 }
 
@@ -69,9 +84,9 @@ export const useCheckinStore = () => {
   const removeCheckin = (id) => {
     const index = checkinsRef.value.findIndex(c => c.id === Number(id))
     if (index >= 0) {
-      checkinsRef.value.splice(index, 1)
-      saveToStorage()
-      return true
+      const [previous] = checkinsRef.value.splice(index, 1)
+      if (saveToStorage()) return true
+      checkinsRef.value.splice(index, 0, previous)
     }
     return false
   }
@@ -84,9 +99,10 @@ export const useCheckinStore = () => {
   const updateNote = (id, note) => {
     const checkin = checkinsRef.value.find(c => c.id === Number(id))
     if (checkin) {
+      const previous = checkin.note
       checkin.note = note
-      saveToStorage()
-      return true
+      if (saveToStorage()) return true
+      checkin.note = previous
     }
     return false
   }

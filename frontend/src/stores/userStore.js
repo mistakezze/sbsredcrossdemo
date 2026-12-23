@@ -80,7 +80,7 @@ export const PERMISSIONS = {
   }
 }
 
-const DEFAULT_ROLE = 'member'
+const DEFAULT_ROLE = 'guest'
 const VALID_ROLE_KEYS = new Set([
   ...ROLES.map(role => role.key),
   ...SIMULATED_REGISTERED_USERS.map(user => user.id)
@@ -122,7 +122,7 @@ export const useUserStore = () => {
     () =>
       SIMULATED_USER_BY_ID.get(currentRoleKey.value) ||
       ROLES.find(r => r.key === currentRoleKey.value) ||
-      ROLES[3]
+      ROLES.find(r => r.key === DEFAULT_ROLE)
   )
 
   const setRole = (key) => {

@@ -55,7 +55,7 @@
 
     <!-- 无权限提示 -->
     <div v-if="!can('uploadLocation') && !can('moderate')" class="perm-tip">
-      <AppIcon name="user" size="14" /> 当前为「{{ currentUser.name }}」，切换到「企业/地点用户」可上传地点，切换到「管理员」可审核。
+      <AppIcon name="user" size="14" /> 企业或场馆账号可上传地点，由管理员审核。
     </div>
 
     <!-- ==============================
@@ -103,7 +103,7 @@
 
           <div class="place-meta">
             <span><AppIcon name="pin" size="11" /> {{ item.location }}</span>
-            <span><AppIcon name="user" size="11" /> {{ item.submitterName }}</span>
+            <UserSignature :account-key="item.submitterRole" :fallback="item.submitterName" />
             <span><AppIcon name="clock" size="11" /> {{ formatSubmitTime(item.createdAt) }}</span>
           </div>
 
@@ -171,7 +171,7 @@
             <div class="pl-info">
               <div class="pl-info-row">
                 <span class="pl-info-label">提交人</span>
-                <span class="pl-info-value">{{ detailItem.submitterName }}</span>
+                <UserSignature class="pl-info-value" :account-key="detailItem.submitterRole" :fallback="detailItem.submitterName" />
               </div>
               <div class="pl-info-row">
                 <span class="pl-info-label">提交时间</span>
@@ -344,6 +344,8 @@
 </template>
 
 <script setup>
+import UserSignature from '../components/UserSignature.vue'
+import { nicknameOf } from '../stores/profileStore'
 import { ref, computed, watch, nextTick, onBeforeUnmount } from 'vue'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
@@ -358,7 +360,7 @@ import { useViewport } from '../composables/useViewport'
 import { wgs84ToGcj02 } from '../utils/coordTransform'
 
 const { isMobile } = useViewport()
-const { currentUser, can } = useUserStore()
+const { currentRoleKey, can } = useUserStore()
 
 const {
   submissions,
@@ -626,7 +628,7 @@ const submitUpload = () => {
       lat: f.lat,
       lng: f.lng
     },
-    { roleKey: currentUser.value.key, userName: currentUser.value.name }
+    { roleKey: currentRoleKey.value, userName: nicknameOf(currentRoleKey.value) }
   )
   closeUpload()
   activeStatus.value = 'pending'

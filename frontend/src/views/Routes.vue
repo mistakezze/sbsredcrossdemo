@@ -371,27 +371,24 @@
 
             <!-- 当前角色已评价 -->
             <div v-else-if="can('review') && myReview" class="review-mine-tip">
-              <span class="mine-avatar" :style="{ background: currentUser.color }">
-                <AppIcon :name="currentUser.icon" size="15" />
-              </span>
-              <span>你已用「{{ currentUser.name }}」身份给出 <strong>{{ myReview.rating }} 星</strong> 评价</span>
+              <UserAvatar class="mine-avatar" :account-key="currentRoleKey" />
+              <span>{{ nicknameOf(currentRoleKey) }} 已给出 <strong>{{ myReview.rating }} 星</strong> 评价</span>
             </div>
 
             <!-- 游客无评价权限 -->
             <div v-else class="review-guest-tip">
-              <AppIcon name="user" size="14" /> 游客身份仅可浏览评价，切换到「注册用户」或「志愿者」即可打分
+              <AppIcon name="user" size="14" /> 游客可以浏览评价，<router-link to="/register">登录后</router-link>即可打分
             </div>
 
             <!-- 评论列表 -->
             <div class="review-list">
               <div v-for="r in locationReviews" :key="r.id" class="review-item">
                 <div class="review-item-head">
-                  <span class="review-avatar" :style="{ background: roleOf(r.roleKey).color }">
-                    <AppIcon :name="roleOf(r.roleKey).icon" size="14" />
-                  </span>
-                  <span class="review-user">{{ r.userName }}</span>
-                  <span v-if="roleOf(r.roleKey).starred" class="review-star-tag">
-                    <AppIcon name="starFill" size="10" />{{ roleOf(r.roleKey).starLevel }}
+                  <UserAvatar class="review-avatar" :account-key="r.roleKey" />
+                  <span class="review-user">{{ nicknameOf(r.roleKey, r.userName) }}</span>
+                  <small v-if="r.simulated">模拟评价</small>
+                  <span v-if="getRole(r.roleKey)?.starred" class="review-star-tag">
+                    <AppIcon name="starFill" size="10" />{{ getRole(r.roleKey)?.starLevel }}
                   </span>
                   <StarRating :model-value="r.rating" readonly size="small" />
                   <span class="review-time">{{ formatReviewTime(r.timestamp) }}</span>
@@ -425,7 +422,7 @@
 
           <div class="modal-footer">
             <button v-if="!hasCheckedIn(selectedLocation.id)" class="btn-checkin" :disabled="!can('checkin')" @click="doCheckin">
-              <AppIcon name="bookmark" size="15" /> {{ can('checkin') ? '立即打卡' : '切换到注册用户后打卡' }}
+              <AppIcon name="bookmark" size="15" /> {{ can('checkin') ? '立即打卡' : '登录后打卡' }}
             </button>
             <button v-else class="btn-checked" disabled>
               <AppIcon name="check" size="15" /> 已打卡
@@ -438,6 +435,9 @@
 </template>
 
 <script setup>
+import UserAvatar from '../components/UserAvatar.vue'
+import UserSignature from '../components/UserSignature.vue'
+import { nicknameOf } from '../stores/profileStore'
 import { ref, computed, defineAsyncComponent, watch, onDeactivated, onBeforeUnmount } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useLocationStore } from '../stores/locationStore'
@@ -445,7 +445,7 @@ import { useCheckinStore } from '../stores/checkinStore'
 import { localItinerary } from '../utils/localItinerary.js'
 import { useTypewriter } from '../composables/useTypewriter'
 import { useViewport } from '../composables/useViewport'
-import { useUserStore, ROLES } from '../stores/userStore'
+import { useUserStore } from '../stores/userStore'
 import { useReviewStore, formatReviewTime } from '../stores/reviewStore'
 import StarRating from '../components/StarRating.vue'
 const RouteGisMap = defineAsyncComponent(() => import('../components/RouteGisMap.vue'))
@@ -457,7 +457,7 @@ const router = useRouter()
 
 const { locations, routeLocations, routeMeta } = useLocationStore()
 const { hasCheckedIn, addCheckin, getCheckinNote, getCheckinTime } = useCheckinStore()
-const { currentRoleKey, currentUser, can } = useUserStore()
+const { currentRoleKey, getRole, can } = useUserStore()
 const {
   getReviewsByLocation,
   getStats,
@@ -501,13 +501,12 @@ const distPercent = (star) => {
   return ((reviewStats.value.distribution[star - 1] / total) * 100).toFixed(0) + '%'
 }
 
-const roleOf = (key) => ROLES.find(r => r.key === key) || ROLES[3]
 
 const submitReview = () => {
   if (!can('review') || !selectedLocation.value || !draftRating.value) return
   addReview(selectedLocation.value.id, {
     roleKey: currentRoleKey.value,
-    userName: currentUser.value.name,
+    userName: nicknameOf(currentRoleKey.value),
     rating: draftRating.value,
     content: draftContent.value
   })
@@ -1800,18 +1799,7 @@ const clearAnswer = () => {
   color: #1b5e20;
 }
 
-.mine-avatar {
-  width: 24px;
-  height: 24px;
-  min-width: 24px;
-  border-radius: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 12px;
-  flex-shrink: 0;
-  color: #fff;
-}
+.review-mine-tip { overflow-wrap:anywhere; }
 
 .review-guest-tip {
   background: rgba(120, 144, 156, 0.08);
@@ -1844,20 +1832,9 @@ const clearAnswer = () => {
   margin-bottom: 6px;
 }
 
-.review-avatar {
-  width: 22px;
-  height: 22px;
-  min-width: 22px;
-  border-radius: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 11px;
-  flex-shrink: 0;
-  color: #fff;
-}
-
 .review-user {
+  overflow-wrap: anywhere;
+  min-width: 0;
   font-size: 12.5px;
   font-weight: 700;
   color: #32181f;

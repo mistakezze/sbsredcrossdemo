@@ -48,10 +48,11 @@ export const buildPreferenceMatrix = ({
   checkins.forEach((c) => {
     const itemId = Number(c.locationId)
     if (!itemSet.has(itemId)) return
-    const key = `${currentRoleKey}|${itemId}`
+    const user = c.roleKey ?? currentRoleKey
+    const key = `${user}|${itemId}`
     if (observed.has(key)) return
     observed.set(key, {
-      user: currentRoleKey,
+      user,
       item: itemId,
       value: 4,
       implicit: true,

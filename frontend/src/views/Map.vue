@@ -96,7 +96,7 @@
             <AppIcon :name="aiMode ? 'sparkles' : 'compass'" size="15" />
             {{ aiMode ? 'AI 为你推荐' : '为你推荐' }}
           </span>
-          <span class="reco-badge">{{ currentUser.name }}</span>
+          <UserSignature class="reco-badge" :account-key="currentRoleKey" :size="18" />
         </div>
         <div class="reco-head-actions">
           <button
@@ -245,7 +245,7 @@
             </div>
 
             <div v-else-if="!can('checkin')" class="loc-guest-tip">
-              <AppIcon name="user" size="14" /> 当前为「{{ currentUser.name }}」，切换到「注册用户」或「志愿者」即可打卡
+              <AppIcon name="user" size="14" /> <router-link to="/register">登录</router-link>即可打卡
             </div>
           </div>
 
@@ -274,6 +274,8 @@
 </template>
 
 <script setup>
+import UserSignature from '../components/UserSignature.vue'
+import { nicknameOf } from '../stores/profileStore'
 import { ref, computed, watch, onMounted, onActivated, onDeactivated, onBeforeUnmount, nextTick } from 'vue'
 import { useRouter } from 'vue-router'
 import L from 'leaflet'
@@ -284,10 +286,6 @@ import { useLocationStore, ERAS } from '../stores/locationStore'
 import { useCheckinStore } from '../stores/checkinStore'
 import { useReviewStore } from '../stores/reviewStore'
 import { useUserStore } from '../stores/userStore'
-import {
-  SIMULATED_LOCATION_REVIEWS,
-  simulatedLocationCheckinsFor
-} from '../data/demoUsers'
 import { useViewport } from '../composables/useViewport'
 import { wgs84ToGcj02, haversineKm } from '../utils/coordTransform'
 import { recommendPlaces, RECO_WEIGHTS } from '../utils/placeRecommend'
@@ -301,7 +299,7 @@ const { isMobile } = useViewport()
 const { locations, getLocationsByEra, getLocationById } = useLocationStore()
 const { checkins, hasCheckedIn, addCheckin, getCheckinTime } = useCheckinStore()
 const { getStats, reviews } = useReviewStore()
-const { currentUser, currentRoleKey, getRole, can } = useUserStore()
+const { currentRoleKey, can } = useUserStore()
 
 const activeEra = ref('all')
 const selectedLoc = ref(null)
@@ -398,19 +396,14 @@ const toggleSort = () => {
 // ==============================
 // 算法推荐地点（UserCF + 低秩偏好 + 内容特征）
 // ==============================
-const roleNameOf = (key) => getRole(key)?.name || key
-const algorithmReviews = computed(() => [...reviews.value, ...SIMULATED_LOCATION_REVIEWS])
-const algorithmCheckins = computed(() => [
-  ...checkins.value,
-  ...simulatedLocationCheckinsFor(currentRoleKey.value)
-])
+const roleNameOf = key => nicknameOf(key)
 
 // 协同过滤第一路：UserCF 邻域法，找口味相近的访客
 const userCFModel = computed(() =>
   fitUserCF({
     locations: locations.value,
-    checkins: algorithmCheckins.value,
-    reviews: algorithmReviews.value,
+    checkins: checkins.value,
+    reviews: reviews.value,
     currentRoleKey: currentRoleKey.value,
     roleNameOf
   })
@@ -420,8 +413,8 @@ const userCFModel = computed(() =>
 const lowRankModel = computed(() =>
   fitLowRankPreference({
     locations: locations.value,
-    checkins: algorithmCheckins.value,
-    reviews: algorithmReviews.value,
+    checkins: checkins.value,
+    reviews: reviews.value,
     currentRoleKey: currentRoleKey.value,
     roleNameOf
   })
@@ -430,8 +423,8 @@ const lowRankModel = computed(() =>
 const recoResult = computed(() =>
   recommendPlaces({
     locations: locations.value,
-    checkins: algorithmCheckins.value,
-    reviews: algorithmReviews.value,
+    checkins: checkins.value,
+    reviews: reviews.value,
     userLocation: userLocation.value,
     currentRoleKey: currentRoleKey.value,
     roleNameOf,

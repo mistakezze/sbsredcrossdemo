@@ -22,7 +22,9 @@
             :aria-label="`切换到${isDark ? '浅色' : '深色'}模式`" @click="handleThemeToggle">
             <AppIcon :name="isDark ? 'sun' : 'moon'" size="19" />
           </button>
-          <RoleSwitcher />
+          <router-link class="profile-link" to="/profile" aria-label="个人信息" title="个人信息">
+            <UserAvatar :account-key="currentRoleKey" :size="38" />
+          </router-link>
         </div>
       </div>
     </header>
@@ -46,19 +48,17 @@
 </template>
 
 <script setup>
-import { computed, watch } from 'vue'
-import { useRouter } from 'vue-router'
+import { computed } from 'vue'
 import { useCheckinStore } from './stores/checkinStore'
 import { useUserStore } from './stores/userStore'
+import UserAvatar from './components/UserAvatar.vue'
 import { useThemeStore } from './stores/themeStore'
 import { usePlaceSubmitStore } from './stores/locationSubmitStore'
 import { useActivityStore } from './stores/activityStore'
 import { useReviewStore } from './stores/reviewStore'
 import { useViewport } from './composables/useViewport'
-import RoleSwitcher from './components/RoleSwitcher.vue'
 import { ADMIN_DEFAULT_PATH, ADMIN_SECTIONS } from './config/adminSections'
 
-const router = useRouter()
 const inPortalTransition = () => Boolean(document.documentElement.dataset.trip)
 const { checkinCount } = useCheckinStore()
 const { isMobile } = useViewport()
@@ -109,20 +109,6 @@ const handleThemeToggle = () => {
   }, 1200)
 }
 
-watch(currentRoleKey, (role) => {
-  const currentRoute = router.currentRoute.value
-
-  if (role === 'admin') {
-    if (!currentRoute.meta.adminOnly) router.replace(ADMIN_DEFAULT_PATH)
-    return
-  }
-
-  if (currentRoute.meta.adminOnly) {
-    router.replace('/')
-  } else if (currentRoute.path === '/places' && !canManagePlaces.value) {
-    router.replace('/map')
-  }
-})
 </script>
 
 <style scoped>
@@ -132,7 +118,13 @@ watch(currentRoleKey, (role) => {
 .masthead-inner, .brand, .site-actions, nav, nav a, .pc-footer-inner { display:flex; align-items:center; }
 .masthead-inner, .pc-footer-inner { justify-content: space-between; gap: 18px; }
 .brand { gap: 10px; color: var(--ink); font: 800 20px/1.3 var(--serif); white-space: nowrap; }
-.site-actions { gap: 16px; }
+.site-actions { gap: 12px; }
+.profile-link {
+  display:grid; place-items:center; width:38px; height:38px; border-radius:50%;
+  color:var(--accent); background:var(--tint); font:700 17px var(--serif);
+  transition:box-shadow .2s;
+}
+.profile-link:is(:hover,.router-link-active) { box-shadow:0 0 0 2px var(--paper),0 0 0 3px var(--accent); }
 #app .theme-toggle { display:grid; place-items:center; width:38px; height:38px; padding:0; cursor:pointer; border:1px solid var(--line); border-radius:50%; color: var(--ink); background:none; box-shadow:none; }
 #app .theme-toggle:hover { background:var(--soft); }
 .pc-nav { gap: clamp(16px,2.7vw,44px); overflow-x:auto; }

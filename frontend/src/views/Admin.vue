@@ -62,7 +62,7 @@
           <h3>{{ item.name }}</h3>
           <div class="admin-meta-row">
             <span><AppIcon name="pin" size="12" /> {{ item.location }}</span>
-            <span><AppIcon name="user" size="12" /> {{ item.submitterName }}</span>
+            <UserSignature :account-key="item.submitterRole" :fallback="item.submitterName" />
             <span><AppIcon name="clock" size="12" /> {{ formatSubmitTime(item.createdAt) }}</span>
           </div>
           <p class="admin-card-desc">{{ item.description }}</p>
@@ -169,7 +169,10 @@
             </button>
           </footer>
           <div class="admin-card-foot">
-            <span>发布方：{{ activity.organizerName }}</span>
+            <span>发布方：<UserSignature :account-key="activity.organizerRole" :fallback="activity.organizerName" /></span>
+            <button class="roster-trigger" aria-haspopup="dialog" @click="rosterId = activity.id">
+              <AppIcon name="users" size="16" />报名名单
+            </button>
             <button class="admin-text-action" @click="openReviewSectionForActivity(activity.id)">
               查看相关评论
               <AppIcon name="arrowRight" size="13" />
@@ -232,7 +235,7 @@
       </div>
 
       <div v-if="filteredReviews.length" class="admin-card-list review-admin-list">
-        <article v-for="review in filteredReviews" :key="`${review.source}-${review.id}`" class="admin-card review-admin-card">
+        <article v-for="review in filteredReviews.slice(0, reviewLimit)" :key="`${review.source}-${review.id}`" class="admin-card review-admin-card">
           <div class="admin-card-top">
             <span class="admin-tag source-tag">
               <AppIcon :name="review.source === 'place' ? 'pin' : 'calendar'" size="11" />
@@ -245,7 +248,8 @@
 
           <h3>{{ review.targetName }}</h3>
           <div class="review-author-row">
-            <span class="review-author"><AppIcon name="user" size="12" /> {{ review.userName }}</span>
+            <UserSignature class="review-author" :account-key="review.roleKey" :fallback="review.userName" />
+            <small v-if="review.simulated">模拟评价</small>
             <StarRating :model-value="review.rating" readonly size="small" />
             <span class="review-time">{{ formatReviewTime(review.timestamp) }}</span>
           </div>
@@ -258,8 +262,12 @@
         <h3>没有需要处理的评论</h3>
         <p>当前筛选条件下没有评价内容。</p>
       </div>
+      <button v-if="filteredReviews.length > reviewLimit" class="more-reviews" @click="reviewLimit += 36">
+        加载更多评价（{{ reviewLimit }} / {{ filteredReviews.length }}）
+      </button>
     </section>
 
+    <EnrollmentRoster v-if="rosterId" :activity-id="rosterId" @close="rosterId = null" />
     <transition name="admin-fade">
       <div v-if="decisionTarget" class="admin-overlay" @click.self="closeDecision">
         <article class="admin-dialog">
@@ -357,6 +365,9 @@
 </template>
 
 <script setup>
+import UserSignature from '../components/UserSignature.vue'
+import EnrollmentRoster from '../components/EnrollmentRoster.vue'
+import { nicknameOf } from '../stores/profileStore'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ADMIN_SECTIONS } from '../config/adminSections'
@@ -439,6 +450,8 @@ const focusedActivity = computed(
 )
 const reviewFilter = ref(route.query.activity ? 'activity' : 'all')
 const ratingFilter = ref('all')
+const reviewLimit = ref(36)
+watch([reviewFilter, ratingFilter, focusedActivityId], () => { reviewLimit.value = 36 })
 const reviewFilters = computed(() => [
   { key: 'all', label: '全部', count: allReviews.value.length },
   {
@@ -509,7 +522,8 @@ const sortedActivities = computed(() =>
 )
 
 const activityTypeOf = (activity) => ACTIVITY_TYPES[activity.type] || ACTIVITY_TYPES.volunteer
-const activityFilter = ref('pending')
+const rosterId = ref(null)
+const activityFilter = ref(activityReviewStats.value.pending ? 'pending' : 'all')
 const activityFilters = computed(() => [
   { key: 'pending', label: '待审核', count: activityReviewStats.value.pending },
   { key: 'approved', label: '已通过', count: activityReviewStats.value.approved },
@@ -656,7 +670,9 @@ const requestDeleteReview = (review) => {
     source: review.source,
     id: review.id,
     title: '删除这条评价？',
-    description: `${review.userName} 对「${review.targetName}」的评价将被永久删除。`
+    get description() {
+      return `${nicknameOf(review.roleKey, review.userName)} 对「${review.targetName}」的评价将被永久删除。`
+    }
   }
   lockBody()
 }
@@ -1126,6 +1142,7 @@ onBeforeUnmount(() => {
 }
 
 .admin-card-foot {
+  flex-wrap: wrap;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1334,6 +1351,7 @@ onBeforeUnmount(() => {
   color: var(--palette-burgundy);
 }
 
+.more-reviews {display:block; margin:20px auto 0; padding:12px 18px; border:0; border-radius:10px; background:var(--tint); color:var(--accent); cursor:pointer}
 .review-author-row {
   display: flex;
   align-items: center;

@@ -18,7 +18,8 @@
     <section v-if="!checkinsWithEra.length" class="pc-empty-state">
       <GuideArt class="portal-art" name="clipboard" />
       <h2 class="pc-empty-title">还没有打卡记录</h2>
-      <p class="pc-empty-desc">在地图上选择到访过的地点，打开详情即可打卡。</p>
+      <p v-if="!can('checkin')" class="pc-empty-desc"><router-link to="/register">登录后</router-link>，就可以记录到访地点和参观笔记。</p>
+      <p v-else class="pc-empty-desc">在地图上选择到访过的地点，打开详情即可打卡。</p>
       <div class="actions">
         <router-link class="pc-empty-btn" to="/map?view=route">查看五站路线 <AppIcon name="arrowRight" size="15" /></router-link>
         <router-link class="pc-empty-secondary" to="/map">浏览地图</router-link>
@@ -54,9 +55,11 @@
 
 <script setup>
 import { ref, computed } from 'vue'
+import { useUserStore } from '../stores/userStore'
 import GuideArt from '../components/GuideArt.vue'
 import { useCheckinStore } from '../stores/checkinStore'
 import { useLocationStore } from '../stores/locationStore'
+const { can } = useUserStore()
 const { checkins, removeCheckin } = useCheckinStore()
 const { locations, getLocationById } = useLocationStore()
 

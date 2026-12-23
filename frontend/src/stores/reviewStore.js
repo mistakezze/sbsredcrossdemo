@@ -1,76 +1,11 @@
 import { isRating, ratingIndex, nextId } from '../utils/records.js'
 import { ref } from 'vue'
+import { seedReviews } from './demoVisits.js'
 
 const STORAGE_KEY = 'redcross_reviews'
 
 const DAY = 86400000
 
-// 种子评价：让页面一进来就有真实内容可看
-const seedReviews = [
-  {
-    id: 1001,
-    locationId: 101,
-    roleKey: 'volunteer',
-    userName: '志愿者',
-    rating: 5,
-    content: '站在南京东路与广西路一带重新读1904年的成立经过，才真正理解上海为什么会成为中国红十字运动的重要起点。',
-    timestamp: Date.now() - DAY * 3
-  },
-  {
-    id: 1002,
-    locationId: 102,
-    roleKey: 'guest',
-    userName: '游客用户',
-    rating: 4,
-    content: '盆汤弄丝业会馆这个地名很有历史感。结合展陈稿里的章程和分会建立过程，会更清楚早期红十字组织怎样运转。',
-    timestamp: Date.now() - DAY * 6
-  },
-  {
-    id: 1003,
-    locationId: 103,
-    roleKey: 'member',
-    userName: '注册用户',
-    rating: 4,
-    content: '九江路的总办事处旧址适合放在路线中段参观，能把北京总会和上海总办事处之间的关系讲明白。',
-    timestamp: Date.now() - DAY * 2
-  },
-  {
-    id: 1004,
-    locationId: 104,
-    roleKey: 'venue',
-    userName: '企业/地点用户',
-    rating: 5,
-    content: '光启路179号这一段让我第一次把沪城分会、上海市分会和现在的上海市红十字会联系成了一条完整脉络。',
-    timestamp: Date.now() - DAY * 9
-  },
-  {
-    id: 1005,
-    locationId: 105,
-    roleKey: 'volunteer',
-    userName: '志愿者',
-    rating: 5,
-    content: '华山医院不只是现代医院，也是中国红十字会早期医学教育和护理培养的重要节点，这条历史线索很值得补进路线。',
-    timestamp: Date.now() - DAY * 5
-  },
-  {
-    id: 1006,
-    locationId: 108,
-    roleKey: 'member',
-    userName: '注册用户',
-    rating: 5,
-    content: '国际饭店把淞沪抗战时期的上海国际委员会与城市建筑连接起来，站在街口读这段历史很有现场感。',
-    timestamp: Date.now() - DAY * 1
-  },
-  {
-    id: 1007,
-    locationId: 109,
-    roleKey: 'guest',
-    userName: '游客用户',
-    rating: 4,
-    content: '新闸路856号的合署办公记录补充了抗战后红十字组织复员的细节，适合安排在城市北侧的历史路线里。',
-    timestamp: Date.now() - DAY * 12
-  }
-]
 
 const loadFromStorage = () => {
   try {
@@ -84,14 +19,21 @@ const loadFromStorage = () => {
 }
 
 const reviewsRef = ref(loadFromStorage())
+if (typeof window !== 'undefined') {
+  window.addEventListener('storage', event => {
+    if (event.key === STORAGE_KEY || event.key === null) reviewsRef.value = loadFromStorage()
+  })
+}
 
 const getStats = ratingIndex(reviewsRef, 'locationId')
 
 const saveToStorage = () => {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(reviewsRef.value))
+    return true
   } catch (e) {
     console.error('保存评价失败', e)
+    return false
   }
 }
 
@@ -133,6 +75,7 @@ export const useReviewStore = () => {
     )
 
     const record = {
+      ...(idx >= 0 && reviewsRef.value[idx].simulated ? { simulated: true } : {}),
       id: idx >= 0 ? reviewsRef.value[idx].id : nextId(reviewsRef.value),
       locationId: rid,
       roleKey,
@@ -142,22 +85,19 @@ export const useReviewStore = () => {
       timestamp: Date.now()
     }
 
-    if (idx >= 0) {
-      reviewsRef.value.splice(idx, 1, record)
-    } else {
-      reviewsRef.value.unshift(record)
-    }
-
-    saveToStorage()
-    return true
+    const index = Math.max(idx, 0)
+    const previous = reviewsRef.value.splice(index, idx >= 0 ? 1 : 0, record)
+    if (saveToStorage()) return true
+    reviewsRef.value.splice(index, 1, ...previous)
+    return false
   }
 
   const removeReview = (id) => {
     const index = reviewsRef.value.findIndex(r => r.id === Number(id))
     if (index >= 0) {
-      reviewsRef.value.splice(index, 1)
-      saveToStorage()
-      return true
+      const [previous] = reviewsRef.value.splice(index, 1)
+      if (saveToStorage()) return true
+      reviewsRef.value.splice(index, 0, previous)
     }
     return false
   }
