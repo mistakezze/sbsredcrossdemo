@@ -59,6 +59,7 @@ const icons = {
   calculator: '<rect x="5" y="2.5" width="14" height="19" rx="3"/><path d="M8 6h8M8 10h.01M12 10h.01M16 10h.01M8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01M16 18h.01"/>',
   flag: '<path d="M5 22V3M5 4h11l-2 4 2 4H5"/>',
   trophy: '<path d="M8 4h8v5a4 4 0 0 1-8 0V4ZM8 6H4v2a4 4 0 0 0 4 4M16 6h4v2a4 4 0 0 1-4 4M12 13v5M8 21h8M9 18h6v3H9v-3Z"/>',
+  scan: '<path d="M3 8V5a2 2 0 0 1 2-2h3m8 0h3a2 2 0 0 1 2 2v3m0 8v3a2 2 0 0 1-2 2h-3m-8 0H5a2 2 0 0 1-2-2v-3M7 12l3.5 3.5L17 9"/>',
   check: '<path d="m5 12 4 4L19 6"/>',
   x: '<path d="M6 6l12 12M18 6 6 18"/>',
   alert: '<path d="m12 3 10 18H2L12 3Z"/><path d="M12 9v5M12 18h.01"/>',

@@ -72,23 +72,21 @@ const { reviews: locationReviews } = useReviewStore()
 const canManagePlaces = computed(() => can('uploadLocation'))
 const isAdmin = computed(() => currentRoleKey.value === 'admin')
 const homePath = computed(() => isAdmin.value ? ADMIN_DEFAULT_PATH : '/')
-const adminNavItems = computed(() =>
-  ADMIN_SECTIONS.map(section => ({
-    ...section,
-    count:
-      section.key === 'places'
-        ? placeStats.value.pending
-        : section.key === 'activities'
-          ? activityReviewStats.value.pending
-          : activityReviews.value.length + locationReviews.value.length
-  }))
-)
+const adminNavItems = computed(() => {
+  const counts = {
+    places: placeStats.value.pending,
+    activities: activityReviewStats.value.pending,
+    reviews: activityReviews.value.length + locationReviews.value.length
+  }
+  return ADMIN_SECTIONS.map(section => ({ ...section, count: counts[section.key] }))
+})
 
 const navItems = computed(() => isAdmin.value ? adminNavItems.value : [
   { path: '/', icon: 'home', label: '首页' },
   { path: '/museum', icon: 'book', label: '历史馆' },
-  { path: '/map', icon: 'map', label: '地图与路线', shortLabel: '地图路线' },
+  { path: '/map', icon: 'map', label: '地图与路线', shortLabel: can('publishActivity') ? '地图' : '地图路线' },
   { path: '/activities', icon: 'calendar', label: '活动' },
+  ...(can('publishActivity') ? [{ path: '/attendance', icon: 'scan', label: '活动签到', shortLabel: '签到' }] : []),
   ...(canManagePlaces.value ? [{ path: '/places', icon: 'building', label: '地点管理', shortLabel: '地点' }] : []),
   { path: '/checkins', icon: 'clipboard', label: '个人打卡', shortLabel: '打卡', count: checkinCount.value }
 ])

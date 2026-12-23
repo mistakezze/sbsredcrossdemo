@@ -20,6 +20,15 @@ export const ADMIN_SECTIONS = [
     description: '审核用户提交的活动，并集中管理已通过活动的状态与报名情况。'
   },
   {
+    key: 'attendance',
+    path: '/admin/attendance',
+    label: '活动签到',
+    shortLabel: '签到',
+    icon: 'scan',
+    title: '活动签到',
+    description: '为进行中的活动扫码或手动签到。'
+  },
+  {
     key: 'reviews',
     path: '/admin/reviews',
     label: '评价审核',

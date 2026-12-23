@@ -4,8 +4,9 @@ import { fitUserCF } from '../utils/userCF.js'
 import { fitLowRankPreference } from '../utils/lowRankModel.js'
 import { buildCollaborativeSignal } from '../utils/cfBlend.js'
 import { SIMULATED_USER_BY_ID } from '../data/demoUsers.js'
-import { seedActivityReviews } from '../data/demoHistory.js'
-import { materializeEnrollments } from '../data/demoEnrollments.js'
+import { seedActivityReviews, migrateActivityAttendance } from '../data/demoHistory.js'
+import { hasCheckedIn, uniqueAttendanceToken } from '../data/attendance.js'
+import { materializeEnrollments, seedAttendanceDemo } from '../data/demoEnrollments.js'
 import { nicknameOf } from './profileStore.js'
 import { useUserStore } from './userStore.js'
 
@@ -213,81 +214,8 @@ const buildSeed = () => {
       { id: 1, activityId: 2002, roleKey: 'member', userName: '注册用户', timestamp: now - DAY * 2 },
       { id: 2, activityId: 2005, roleKey: 'volunteer', userName: '志愿者', timestamp: now - DAY * 18 }
     ],
-    // 活动评价
-    reviews: [
-      {
-        id: 3001,
-        activityId: 2005,
-        roleKey: 'volunteer',
-        userName: '志愿者',
-        rating: 5,
-        content: '流程安排得很顺，从填表到献血不到 40 分钟。护士会一直问状态，第一次献血也不紧张。',
-        timestamp: now - DAY * 14
-      },
-      {
-        id: 3002,
-        activityId: 2005,
-        roleKey: 'member',
-        userName: '注册用户',
-        rating: 4,
-        content: '纪念徽章挺好看，就是现场排队人有点多，建议分时段预约。',
-        timestamp: now - DAY * 14
-      },
-      {
-        id: 3003,
-        activityId: 2006,
-        roleKey: 'member',
-        userName: '注册用户',
-        rating: 5,
-        content: '五公里走下来不累，沿途的红十字历史打卡点设计得很有心，边走边学。',
-        timestamp: now - DAY * 19
-      },
-      {
-        id: 3004,
-        activityId: 2008,
-        roleKey: 'volunteer',
-        userName: '志愿者',
-        rating: 4,
-        content: '讨论很深入，原著段落读起来有点门槛，但领读的人解释得很清楚。',
-        timestamp: now - DAY * 9
-      },
-      {
-        id: 3005,
-        activityId: 2009,
-        roleKey: 'volunteer',
-        userName: '志愿者',
-        rating: 5,
-        content: '两天学完收获很大，AED 实操反复练了好几轮，考核前老师会逐个纠正动作。',
-        timestamp: now - DAY * 24
-      },
-      {
-        id: 3006,
-        activityId: 2009,
-        roleKey: 'member',
-        userName: '注册用户',
-        rating: 4,
-        content: '课程内容扎实，就是暑期人多，实操器材需要轮流用，建议再加一组。',
-        timestamp: now - DAY * 24
-      },
-      {
-        id: 3007,
-        activityId: 2010,
-        roleKey: 'volunteer',
-        userName: '志愿者',
-        rating: 5,
-        content: '陪老人聊了一下午，有位爷爷讲了很多老上海的故事。做志愿服务最治愈的一次。',
-        timestamp: now - DAY * 31
-      },
-      {
-        id: 3008,
-        activityId: 2010,
-        roleKey: 'member',
-        userName: '注册用户',
-        rating: 4,
-        content: '活动很有意义，不过岗前培训只有半小时，第一次去有点不知道怎么开口。',
-        timestamp: now - DAY * 31
-      }
-    ]
+    // 活动评价由 seedActivityReviews 从已有有效签到生成，不再写入旧版预设评价。
+    reviews: []
   }
 }
 
@@ -319,18 +247,28 @@ const loadFromStorage = () => {
     // 不覆盖无法读取的旧数据。
   }
   const data = Array.isArray(stored?.activities) ? stored : buildSeed()
+  let changed = false
   data.activities = data.activities.map(normalizeActivity)
-  data.enrollments ??= []
-  data.reviews ??= []
-  if (!data.demoReviewsSeeded || data.activities.some(activity => 'baseEnrolled' in activity)) {
-    materializeEnrollments(data)
-    seedActivityReviews(data)
-    if (writable) {
-      try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(data))
-      } catch (error) {
-        console.error('报名名单暂时仅在本次访问中可用', error)
-      }
+  if (!Array.isArray(data.enrollments)) { data.enrollments = []; changed = true }
+  if (!Array.isArray(data.reviews)) { data.reviews = []; changed = true }
+  const now = Date.now()
+  const needsDemoSeed = !data.demoReviewsSeeded || data.activities.some(activity => 'baseEnrolled' in activity)
+  if (needsDemoSeed) {
+    materializeEnrollments(data, now)
+    changed = true
+  }
+  if (seedAttendanceDemo(data, now)) changed = true
+  // 先补报名、迁移签到（含旧数据补签），再让评价生成只认已落定的有效签到。
+  if (migrateActivityAttendance(data, now)) changed = true
+  if (needsDemoSeed) {
+    seedActivityReviews(data, now)
+    changed = true
+  }
+  if (writable && changed) {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(data))
+    } catch (error) {
+      console.error('活动签到数据暂时仅在本次访问中可用', error)
     }
   }
   return data
@@ -450,6 +388,15 @@ export const useActivityStore = () => {
     if (!Number.isSafeInteger(act.capacity) || isEnrolled(activityId, roleKey)) return false
     if (enrolledCount(activityId) >= act.capacity) return false
     const details = typeof participant === 'string' ? { fullName: participant } : participant
+    let attendanceToken
+    try {
+      attendanceToken = uniqueAttendanceToken(
+        new Set(state.value.enrollments.map(row => row.attendanceToken).filter(Boolean))
+      )
+    } catch (error) {
+      console.error('无法生成签到凭证', error)
+      return false
+    }
     state.value.enrollments.push({
       id: nextId(state.value.enrollments),
       activityId: Number(activityId),
@@ -461,7 +408,11 @@ export const useActivityStore = () => {
       emergencyPhone: details.emergencyPhone || '',
       notes: details.notes || '',
       consentedAt: details.consentedAt || Date.now(),
-      timestamp: Date.now()
+      timestamp: Date.now(),
+      checkedInAt: null,
+      checkInMethod: '',
+      checkedInBy: '',
+      attendanceToken
     })
     if (persist()) return true
     state.value.enrollments.pop()
@@ -487,7 +438,9 @@ export const useActivityStore = () => {
       e => e.activityId === Number(activityId) && e.roleKey === roleKey
     )
     if (idx < 0) return false
-    const [previous] = state.value.enrollments.splice(idx, 1)
+    const previous = state.value.enrollments[idx]
+    if (hasCheckedIn(previous)) return false
+    state.value.enrollments.splice(idx, 1)
     const reviewIndex = state.value.reviews.findIndex(r =>
       r.enrollmentId === previous.id && r.roleKey === roleKey && r.activityId === previous.activityId)
     const linked = reviewIndex < 0 ? null : state.value.reviews.splice(reviewIndex, 1)[0]
@@ -495,6 +448,112 @@ export const useActivityStore = () => {
     if (linked) state.value.reviews.splice(reviewIndex, 0, linked)
     state.value.enrollments.splice(idx, 0, previous)
     return false
+  }
+
+  // ==============================
+  // 活动签到
+  // ==============================
+  const rejectCheckIn = message => ({ ok: false, message })
+
+  // 当前用户的报名凭证。只要仍是本人报名（即使活动已结束）就可查看/展示；
+  // 能否真正签到另由活动状态和操作人权限决定。
+  const attendanceQr = (activityId) => {
+    const id = Number(activityId)
+    const activity = state.value.activities.find(a => a.id === id)
+    if (!activity || reviewStatusOf(activity) !== 'approved') return ''
+    const index = state.value.enrollments.findIndex(
+      row => row.activityId === id && row.roleKey === currentRoleKey.value
+    )
+    if (index < 0) return ''
+    const row = state.value.enrollments[index]
+    if (typeof row.attendanceToken === 'string' && row.attendanceToken) return row.attendanceToken
+    let token
+    try {
+      token = uniqueAttendanceToken(
+        new Set(state.value.enrollments.map(item => item.attendanceToken).filter(Boolean))
+      )
+    } catch (error) {
+      console.error('无法生成签到凭证', error)
+      return ''
+    }
+    state.value.enrollments[index] = { ...row, attendanceToken: token }
+    if (persist()) return token
+    state.value.enrollments[index] = row
+    return ''
+  }
+
+  const checkInContext = (activityId) => {
+    const id = Number(activityId)
+    const activity = state.value.activities.find(a => a.id === id)
+    if (!activity) return { message: '活动不存在' }
+    if (!canViewRoster(id)) return { message: '无权为该活动签到' }
+    if (reviewStatusOf(activity) !== 'approved') return { message: '活动尚未审核通过，暂不能签到' }
+    const status = activityStatus(activity)
+    if (status === 'upcoming') return { message: '活动尚未开始，暂不能签到' }
+    if (status !== 'ongoing') return { message: '活动已结束，无法签到' }
+    return { id, activity }
+  }
+
+  const commitCheckIn = (index, method) => {
+    const list = state.value.enrollments
+    const previous = list[index]
+    if (!previous) return rejectCheckIn('未找到该报名记录')
+    if (hasCheckedIn(previous)) return rejectCheckIn('该报名已签到，请勿重复操作')
+    list[index] = {
+      ...previous,
+      checkedInAt: Date.now(),
+      checkInMethod: method,
+      checkedInBy: currentRoleKey.value
+    }
+    if (persist()) return { ok: true, message: method === 'qr' ? '扫码签到成功' : '手动签到成功' }
+    list[index] = previous
+    return rejectCheckIn('保存失败，签到未生效，请重试')
+  }
+
+  const checkInManual = (activityId, enrollmentId) => {
+    const context = checkInContext(activityId)
+    if (context.message) return rejectCheckIn(context.message)
+    const index = state.value.enrollments.findIndex(
+      row => row.activityId === context.id && row.id === Number(enrollmentId)
+    )
+    if (index < 0) return rejectCheckIn('未找到本场活动的报名记录')
+    return commitCheckIn(index, 'manual')
+  }
+
+  const undoCheckIn = (activityId, enrollmentId, expectedTime) => {
+    const context = checkInContext(activityId)
+    if (context.message) return rejectCheckIn(context.message)
+    const list = state.value.enrollments
+    const index = list.findIndex(row => row.activityId === context.id && row.id === Number(enrollmentId))
+    const previous = list[index]
+    if (!previous) return rejectCheckIn('未找到本场活动的报名记录')
+    if (!hasCheckedIn(previous)) return rejectCheckIn('该报名尚未签到')
+    if (expectedTime !== undefined && previous.checkedInAt !== expectedTime) {
+      return rejectCheckIn('签到记录已更新，请重新核对后再撤销')
+    }
+    list[index] = {
+      ...previous,
+      checkedInAt: null,
+      checkInMethod: '',
+      checkedInBy: '',
+      checkInRevokedAt: Date.now(),
+      checkInRevokedBy: currentRoleKey.value
+    }
+    if (persist()) return { ok: true, message: '已撤销签到，报名已保留' }
+    list[index] = previous
+    return rejectCheckIn('保存失败，签到未撤销，请重试')
+  }
+
+  const checkInQr = (activityId, rawText) => {
+    const context = checkInContext(activityId)
+    if (context.message) return rejectCheckIn(context.message)
+    const token = typeof rawText === 'string' ? rawText.trim() : ''
+    if (!token) return rejectCheckIn('二维码内容为空')
+    const index = state.value.enrollments.findIndex(
+      row => row.activityId === context.id && row.attendanceToken === token
+    )
+    if (index < 0) return rejectCheckIn('签到码无效或与当前活动不匹配')
+    return commitCheckIn(index, 'qr')
   }
 
   // ==============================
@@ -510,38 +569,59 @@ export const useActivityStore = () => {
       r => r.activityId === Number(activityId) && r.roleKey === roleKey
     ) || null
 
-  // 未结束的活动需已报名才能评级；已结束的活动所有可评价角色都能补评
-  const canReview = (activityId, roleKey) => {
+  const enrollmentOf = (activityId, roleKey) =>
+    state.value.enrollments.find(
+      e => e.activityId === Number(activityId) && e.roleKey === roleKey
+    ) || null
+
+  // 所有账号统一门槛：本人、有评价权限、活动已通过且已结束、本人有该场报名且已签到。
+  // 不再为已结束活动或模拟账号开后门。
+  const canUserReview = (activityId, roleKey = currentRoleKey.value) => {
+    if (roleKey !== currentRoleKey.value) return false
+    if (!can('review')) return false
     const act = state.value.activities.find(a => a.id === Number(activityId))
     if (!act || reviewStatusOf(act) !== 'approved') return false
-    if (myReviewOf(activityId, roleKey)) return false
-    if (SIMULATED_USER_BY_ID.has(roleKey)) {
-      return activityStatus(act) === 'ended' && isEnrolled(activityId, roleKey)
-    }
-    if (activityStatus(act) === 'ended') return true
-    return isEnrolled(activityId, roleKey)
+    if (activityStatus(act) !== 'ended') return false
+    const enrollment = enrollmentOf(activityId, roleKey)
+    return !!enrollment && hasCheckedIn(enrollment)
   }
 
-  const addReview = (activityId, { roleKey, userName, rating, content }) => {
-    const safeRating = Number(rating)
+  const canReview = (activityId, roleKey = currentRoleKey.value) => {
+    if (roleKey !== currentRoleKey.value) return false
+    if (myReviewOf(activityId, roleKey)) return false
+    return canUserReview(activityId, roleKey)
+  }
+
+  const addReview = (activityId, review = {}) => {
+    if (!review || typeof review !== 'object') return false
+    const roleKey = review.roleKey ?? currentRoleKey.value
+    if (roleKey !== currentRoleKey.value) return false
+    if (!canUserReview(activityId, roleKey)) return false
+    const safeRating = Number(review.rating)
     if (!isRating(safeRating)) return false
+    const content = typeof review.content === 'string' ? review.content.trim() : ''
+    const enrollment = enrollmentOf(activityId, roleKey)
+    if (!enrollment) return false
     const idx = state.value.reviews.findIndex(
       r => r.activityId === Number(activityId) && r.roleKey === roleKey
     )
-    const simulated = SIMULATED_USER_BY_ID.has(roleKey)
-    const enrollment = simulated && state.value.enrollments.find(
-      e => e.activityId === Number(activityId) && e.roleKey === roleKey
-    )
-    if (simulated && idx < 0 && !canReview(activityId, roleKey)) return false
+    const userName = nicknameOf(roleKey, enrollment.userName || roleKey)
+    if (idx >= 0) {
+      const current = state.value.reviews[idx]
+      // 资格持续有效时允许本人修改评价；原样重复提交不产生无意义写入。
+      if (current.rating === safeRating && (current.content || '') === content &&
+        current.userName === userName && current.enrollmentId === enrollment.id) return false
+    }
     const record = {
-      ...(enrollment ? { simulated: true, enrollmentId: enrollment.id } : {}),
       id: idx >= 0 ? state.value.reviews[idx].id : nextId(state.value.reviews),
       activityId: Number(activityId),
       roleKey,
       userName,
       rating: safeRating,
-      content: (content || '').trim(),
-      timestamp: Date.now()
+      content,
+      timestamp: Date.now(),
+      enrollmentId: enrollment.id,
+      ...(SIMULATED_USER_BY_ID.has(roleKey) ? { simulated: true } : {})
     }
     const index = Math.max(idx, 0)
     const previous = state.value.reviews.splice(index, idx >= 0 ? 1 : 0, record)
@@ -841,6 +921,10 @@ export const useActivityStore = () => {
     enroll,
     updateEnrollment,
     cancelEnroll,
+    attendanceQr,
+    checkInManual,
+    checkInQr,
+    undoCheckIn,
     reviewsOf,
     statsOf,
     myReviewOf,

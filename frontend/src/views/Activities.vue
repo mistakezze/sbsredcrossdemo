@@ -115,7 +115,7 @@
             <span v-for="(r, i) in item.reasons" :key="i" class="reco-reason">{{ r }}</span>
           </div>
           <div class="reco-foot">
-            <span class="reco-when">{{ activityTimeHint(item.activity) }}</span>
+            <span class="reco-when">{{ timeHintOf(item.activity) }}</span>
             <span class="reco-seats">
               {{ enrolledCount(item.activity.id) }}/{{ item.activity.capacity }} 人
             </span>
@@ -180,7 +180,7 @@
         v-for="act in filteredActivities"
         :key="act.id"
         class="act-card"
-        :class="{ 'is-ended': activityStatus(act) === 'ended' }"
+        :class="{ 'is-ended': statusOf(act) === 'ended' }"
       >
         <button class="act-card-body" @click="openDetail(act)">
           <div class="act-card-top">
@@ -189,8 +189,8 @@
             </span>
             <span
               class="act-status"
-              :style="{ color: STATUS_META[activityStatus(act)].color, background: STATUS_META[activityStatus(act)].color + '16' }"
-            >{{ STATUS_META[activityStatus(act)].label }}</span>
+              :style="{ color: STATUS_META[statusOf(act)].color, background: STATUS_META[statusOf(act)].color + '16' }"
+            >{{ STATUS_META[statusOf(act)].label }}</span>
           </div>
 
           <h3 class="act-title">{{ act.title }}</h3>
@@ -206,7 +206,7 @@
             <div class="seats-track">
               <span
                 class="seats-fill"
-                :style="{ width: fillPercent(act) + '%', background: activityStatus(act) === 'ended' ? 'var(--muted)' : 'var(--action)' }"
+                :style="{ width: fillPercent(act) + '%', background: statusOf(act) === 'ended' ? 'var(--muted)' : 'var(--action)' }"
               ></span>
             </div>
             <span class="seats-text">{{ enrolledCount(act.id) }}/{{ act.capacity }}</span>
@@ -222,7 +222,7 @@
             <span v-if="isEnrolled(act.id, currentRoleKey)" class="act-tag-joined">
               <AppIcon name="check" size="12" /> 已报名
             </span>
-            <span v-else-if="activityTimeHint(act)" class="act-tag-hint">{{ activityTimeHint(act) }}</span>
+            <span v-else-if="timeHintOf(act)" class="act-tag-hint">{{ timeHintOf(act) }}</span>
           </div>
         </button>
         <button v-if="canViewRoster(act.id)" class="roster-trigger" aria-haspopup="dialog" @click="rosterId = act.id">
@@ -236,6 +236,11 @@
     </div>
 
     <EnrollmentRoster v-if="rosterId" :activity-id="rosterId" @close="rosterId = null" />
+    <AttendanceTicket
+      v-if="ticketActivityId"
+      :activity-id="ticketActivityId"
+      @close="ticketActivityId = null"
+    />
     <!-- ==============================
          活动详情弹窗
          ============================== -->
@@ -254,7 +259,7 @@
             </div>
             <h2 class="banner-title">{{ detailAct.title }}</h2>
             <div class="banner-meta">
-              {{ STATUS_META[activityStatus(detailAct)].label }} · {{ activityTimeHint(detailAct) }}
+              {{ STATUS_META[statusOf(detailAct)].label }} · {{ timeHintOf(detailAct) }}
             </div>
           </div>
 
@@ -297,6 +302,39 @@
                 </div>
               </div>
             </div>
+
+            <section
+              v-if="myEnrollment"
+              class="attendance-card"
+              :class="{ 'is-checked': myEnrollment.checkedInAt }"
+            >
+              <div class="attendance-card-head">
+                <span class="attendance-card-icon">
+                  <AppIcon :name="myEnrollment.checkedInAt ? 'check' : 'ticket'" size="17" />
+                </span>
+                <div class="attendance-card-copy">
+                  <strong>{{ myEnrollment.checkedInAt ? '已签到' : '已报名 · 待签到' }}</strong>
+                  <p v-if="myEnrollment.checkedInAt">
+                    {{ dateTime(myEnrollment.checkedInAt) }} · {{ checkInMethodLabel(myEnrollment.checkInMethod) }}
+                  </p>
+                  <p v-else-if="statusOf(detailAct) === 'ongoing'">活动进行中，请向工作人员出示签到码完成签到。</p>
+                  <p v-else-if="statusOf(detailAct) === 'upcoming'">已报名成功，可提前查看签到码，活动开始后凭码签到。</p>
+                  <p v-else>活动已结束，本场未签到。</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                class="ticket-open"
+                data-testid="show-ticket"
+                @click="openTicket(detailAct.id)"
+              >
+                <AppIcon name="ticket" size="15" />
+                {{ myEnrollment.checkedInAt ? '查看签到码' : '出示签到码' }}
+              </button>
+            </section>
+            <p v-if="detailError" class="detail-error" role="alert">
+              <AppIcon name="alert" size="14" /> {{ detailError }}
+            </p>
 
             <p class="detail-desc">{{ detailAct.desc }}</p>
 
@@ -364,6 +402,8 @@
                   rows="3"
                   placeholder="说说这次活动的体验，帮其他人做判断..."
                 ></textarea>
+                <p class="review-rule">只有已报名并完成签到，且活动已结束的用户可以评价。</p>
+                <p v-if="reviewError" class="review-error" role="alert">{{ reviewError }}</p>
                 <button class="review-submit" :disabled="!draftRating" @click="submitReview">
                   {{ draftRating ? '发布评级' : '请先选择星级' }}
                 </button>
@@ -378,11 +418,8 @@
                 <AppIcon name="user" size="14" /> <router-link to="/register">登录</router-link>后可评级
               </div>
 
-              <div v-else-if="currentUser.simulated" class="review-lock-tip">
-                <AppIcon name="bookmark" size="13" /> 仅可评价本人已报名且已结束的活动
-              </div>
-              <div v-else-if="activityStatus(detailAct) !== 'ended'" class="review-lock-tip">
-                <AppIcon name="bookmark" size="13" /> 报名并参与活动后即可评级
+              <div v-else-if="reviewLockReason" class="review-lock-tip">
+                <AppIcon name="bookmark" size="13" /> {{ reviewLockReason }}
               </div>
 
               <!-- 评价列表 -->
@@ -398,7 +435,7 @@
                   </div>
                   <p v-if="r.content" class="review-content">{{ r.content }}</p>
                 </div>
-                <div v-if="!detailReviews.length" class="review-empty">还没有评级，来写下第一条</div>
+                <div v-if="!detailReviews.length" class="review-empty">还没有评级</div>
               </div>
             </div>
           </div>
@@ -411,12 +448,15 @@
             >登录后可报名</button>
 
             <template v-else-if="isEnrolled(detailAct.id, currentRoleKey)">
-              <button class="btn-enroll joined" @click="doCancelEnroll">
+              <button v-if="myEnrollment?.checkedInAt" class="btn-enroll joined is-locked" disabled>
+                <AppIcon name="check" size="14" /> 已签到 · 不可取消
+              </button>
+              <button v-else class="btn-enroll joined" @click="doCancelEnroll">
                 <AppIcon name="check" size="14" /> 已报名 · 取消
               </button>
             </template>
 
-            <template v-else-if="activityStatus(detailAct) === 'ended'">
+            <template v-else-if="statusOf(detailAct) === 'ended'">
               <button class="btn-enroll disabled" disabled>活动已结束</button>
             </template>
 
@@ -519,6 +559,7 @@
 import UserAvatar from '../components/UserAvatar.vue'
 import UserSignature from '../components/UserSignature.vue'
 import EnrollmentRoster from '../components/EnrollmentRoster.vue'
+import AttendanceTicket from '../components/AttendanceTicket.vue'
 import { nicknameOf, useProfileStore } from '../stores/profileStore'
 import EnrollmentDefaults from '../components/EnrollmentDefaults.vue'
 import { ref, computed, nextTick, onBeforeUnmount } from 'vue'
@@ -542,12 +583,14 @@ import StarRating from '../components/StarRating.vue'
 import GuideArt from '../components/GuideArt.vue'
 
 const { isMobile } = useViewport()
-const { currentRoleKey, currentUser, can } = useUserStore()
+const { currentRoleKey, can } = useUserStore()
 const { enrollmentContact } = useProfileStore()
 
+const activityStore = useActivityStore()
 const {
   activities: allActivities,
   approvedActivities: activities,
+  enrollments,
   canViewRoster,
   enrolledCount,
   isEnrolled,
@@ -562,7 +605,26 @@ const {
   createActivity,
   removeActivity,
   recommend
-} = useActivityStore()
+} = activityStore
+
+// ==============================
+// 响应式时钟：跨过活动开始/结束时间时，自动刷新状态、筛选与评价入口
+// ==============================
+const now = ref(Date.now())
+let clockTimer = null
+const refreshNow = () => { now.value = Date.now() }
+// 复用 store 现有的 activityStatus / activityTimeHint，同时建立 now 的响应式依赖。
+const statusOf = (activity) => {
+  now.value
+  return activityStatus(activity)
+}
+const timeHintOf = (activity) => {
+  now.value
+  return activityTimeHint(activity)
+}
+clockTimer = window.setInterval(refreshNow, 10000)
+document.addEventListener('visibilitychange', refreshNow)
+window.addEventListener('focus', refreshNow)
 
 const myReviewActivities = computed(() =>
   allActivities.value
@@ -598,7 +660,7 @@ const typeOf = (key) => ACTIVITY_TYPES[key] || ACTIVITY_TYPES.volunteer
 const statusCount = computed(() => {
   const base = { upcoming: 0, ongoing: 0, ended: 0 }
   activities.value.forEach(a => {
-    base[activityStatus(a)] += 1
+    base[statusOf(a)] += 1
   })
   return base
 })
@@ -607,20 +669,24 @@ const filteredActivities = computed(() => {
   return activities.value
     .filter(a => {
       if (mineOnly.value && a.organizerRole !== currentRoleKey.value) return false
-      if (activeStatus.value !== 'all' && activityStatus(a) !== activeStatus.value) return false
+      if (activeStatus.value !== 'all' && statusOf(a) !== activeStatus.value) return false
       if (activeType.value !== 'all' && a.type !== activeType.value) return false
       return true
     })
     .sort((a, b) => {
       // 未结束的按开始时间正序，已结束的按开始时间倒序
-      const aEnded = activityStatus(a) === 'ended'
-      const bEnded = activityStatus(b) === 'ended'
+      const aEnded = statusOf(a) === 'ended'
+      const bEnded = statusOf(b) === 'ended'
       if (aEnded !== bEnded) return aEnded ? 1 : -1
       return aEnded ? b.startTime - a.startTime : a.startTime - b.startTime
     })
 })
 
-const recoResult = computed(() => recommend(currentRoleKey.value, 4))
+const recoTimeBucket = computed(() => Math.floor(now.value / 60000))
+const recoResult = computed(() => {
+  recoTimeBucket.value
+  return recommend(currentRoleKey.value, 4)
+})
 const recommendations = computed(() => recoResult.value.items)
 const recoSignals = computed(() => recoResult.value.signals)
 const recoModels = computed(() => recoResult.value.models)
@@ -694,10 +760,50 @@ const myReview = computed(() =>
   detailAct.value ? myReviewOf(detailAct.value.id, currentRoleKey.value) : null
 )
 
+const myEnrollment = computed(() =>
+  detailAct.value
+    ? enrollments.value.find(item => item.activityId === detailAct.value.id) || null
+    : null
+)
+const ticketActivityId = ref(null)
+const detailError = ref('')
+const reviewError = ref('')
+
+const reviewLockReason = computed(() => {
+  if (!detailAct.value || myReview.value) return ''
+  if (!can('review')) return '登录后可评价活动。'
+  if (statusOf(detailAct.value) !== 'ended') return '活动结束后，已报名并完成签到的用户可以评价。'
+  if (!myEnrollment.value) return '只有已报名并完成签到的用户才能评价本场活动。'
+  if (!myEnrollment.value.checkedInAt) return '你已报名但未完成签到，无法评价本场活动。'
+  return '当前暂不可评价本场活动，请稍后重试。'
+})
+
+function dateTime(ts) {
+  if (!ts) return '—'
+  return new Date(ts).toLocaleString('zh-CN', {
+    year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit'
+  })
+}
+
+function checkInMethodLabel(method) {
+  if (method === 'qr') return '扫码签到'
+  if (method === 'manual') return '手动签到'
+  if (method === 'simulated') return '模拟签到'
+  return '已签到'
+}
+
+function openTicket(activityId) {
+  detailError.value = ''
+  ticketActivityId.value = activityId
+}
+
 const openDetail = (act) => {
   detailAct.value = act
   draftRating.value = 0
   draftContent.value = ''
+  detailError.value = ''
+  reviewError.value = ''
+  ticketActivityId.value = null
   document.body.style.overflow = 'hidden'
 }
 
@@ -716,6 +822,9 @@ const openEnrollForm = async () => {
 const closeDetail = () => {
   enrollForm.value = null
   detailAct.value = null
+  detailError.value = ''
+  reviewError.value = ''
+  ticketActivityId.value = null
   document.body.style.overflow = ''
 }
 
@@ -746,20 +855,47 @@ const onConsentScroll = (event) => {
 
 const doCancelEnroll = () => {
   if (!detailAct.value) return
+  detailError.value = ''
+  if (myEnrollment.value?.checkedInAt) {
+    detailError.value = '已签到，报名不可取消。'
+    return
+  }
   if (myReview.value?.enrollmentId && !window.confirm('删除这条报名记录也会删除关联的模拟评价，是否继续？')) return
-  cancelEnroll(detailAct.value.id, currentRoleKey.value)
+  if (!cancelEnroll(detailAct.value.id, currentRoleKey.value)) {
+    detailError.value = '取消报名失败，可能已完成签到或活动状态已变化，请刷新后重试。'
+  }
 }
 
 const submitReview = () => {
-  if (!can('review') || !detailAct.value || !draftRating.value) return
-  addReview(detailAct.value.id, {
+  reviewError.value = ''
+  if (!detailAct.value) return
+  if (!can('review')) {
+    reviewError.value = '登录后才能评价活动。'
+    return
+  }
+  if (!draftRating.value) {
+    reviewError.value = '请先选择星级。'
+    return
+  }
+  if (!canReview(detailAct.value.id, currentRoleKey.value)) {
+    reviewError.value = '只有已报名并完成签到，且活动已结束的用户才能评价。'
+    return
+  }
+  const ok = addReview(detailAct.value.id, {
     roleKey: currentRoleKey.value,
     userName: nicknameOf(currentRoleKey.value),
     rating: draftRating.value,
     content: draftContent.value
   })
+  if (!ok) {
+    reviewError.value = '评价提交失败，请确认活动已结束、你已报名并完成签到，或稍后重试。'
+    return
+  }
   draftRating.value = 0
   draftContent.value = ''
+  activityNotice.value = '评价已发布'
+  window.clearTimeout(activityNoticeTimer)
+  activityNoticeTimer = window.setTimeout(() => { activityNotice.value = '' }, 3200)
 }
 
 const deleteReview = (id) => {
@@ -872,6 +1008,9 @@ const submitCreate = () => {
 
 onBeforeUnmount(() => {
   window.clearTimeout(activityNoticeTimer)
+  window.clearInterval(clockTimer)
+  document.removeEventListener('visibilitychange', refreshNow)
+  window.removeEventListener('focus', refreshNow)
 })
 </script>
 
@@ -1747,6 +1886,94 @@ onBeforeUnmount(() => {
   word-break: break-word;
 }
 
+/* 活动签到卡片 */
+.attendance-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 12px;
+  margin: 0 0 14px;
+  padding: 12px 13px;
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  background: linear-gradient(135deg, var(--tint), var(--paper));
+}
+
+.attendance-card-head {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex: 1 1 200px;
+  min-width: 0;
+}
+
+.attendance-card-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--paper);
+  color: var(--accent);
+}
+
+.attendance-card.is-checked .attendance-card-icon {
+  background: var(--jujube);
+  color: var(--on-wine);
+}
+
+.attendance-card-copy { min-width: 0; }
+.attendance-card-copy strong { display: block; color: var(--ink); font-size: 14px; line-height: 1.45; }
+.attendance-card-copy p {
+  margin: 2px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+.ticket-open {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  flex: none;
+  min-height: 38px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--jujube);
+  color: var(--on-wine);
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 4px 12px rgba(73, 18, 22, .18);
+}
+
+.ticket-open:hover { filter: brightness(1.08); }
+
+.detail-error,
+.review-error {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 0 0 12px;
+  padding: 9px 11px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--soft);
+  color: var(--accent);
+  font-size: 12px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+.review-error { margin: 0 0 8px; }
+.review-rule { margin: 0 0 8px; color: var(--muted); font-size: 11px; line-height: 1.55; }
+
 /* 活动评级 */
 .act-reviews {
   padding: 14px;
@@ -1985,6 +2212,12 @@ onBeforeUnmount(() => {
   cursor: default;
 }
 
+.act-modal-footer .btn-enroll.joined.is-locked:disabled {
+  opacity: .82;
+  filter: none;
+  cursor: default;
+}
+
 .btn-del-act {
   flex-shrink: 0;
   padding: 13px 16px;
@@ -2194,6 +2427,9 @@ onBeforeUnmount(() => {
   .detail-desc {
     font-size: clamp(12px, 3.2vw, 13px);
   }
+
+  .attendance-card { padding: 11px 12px; }
+  .ticket-open { width: 100%; }
 
   .act-modal-footer {
     padding: 12px 16px calc(16px + env(safe-area-inset-bottom, 0px));

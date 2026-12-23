@@ -31,6 +31,12 @@ const routes = [
     component: () => import('../views/Activities.vue')
   },
   {
+    path: '/attendance',
+    name: 'PublisherAttendance',
+    component: () => import('../views/ActivityAttendance.vue'),
+    meta: { roles: ['venue'] }
+  },
+  {
     path: '/places',
     name: 'Places',
     component: () => import('../views/Places.vue'),
@@ -62,6 +68,12 @@ const routes = [
     name: 'AdminActivities',
     component: () => import('../views/Admin.vue'),
     meta: { adminOnly: true, adminSection: 'activities' }
+  },
+  {
+    path: '/admin/attendance',
+    name: 'AdminAttendance',
+    component: () => import('../views/ActivityAttendance.vue'),
+    meta: { adminOnly: true, adminSection: 'attendance' }
   },
   {
     path: '/admin/reviews',

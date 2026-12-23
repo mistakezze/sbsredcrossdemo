@@ -1,5 +1,6 @@
 import { getDemoProfile } from './demoProfiles.js'
 import { rankedDemoUsers } from './demoUsers.js'
+import { nextId } from '../utils/records.js'
 
 const notes = {
   training: ['第一次参加急救培训，希望多练习。', '想重点学习心肺复苏。', '会提前到场参加分组练习。'],
@@ -26,6 +27,38 @@ function demoDetails(user, activity, timestamp) {
     consentedAt: timestamp,
     simulated: true
   }
+}
+
+// 新旧浏览器均只添加一次，刷新时不延长时间，也不恢复已取消的报名或已删除的活动。
+export function seedAttendanceDemo(data, now) {
+  if (data.attendanceDemoSeeded) return false
+  const hour = 3600000
+  const activity = {
+    id: nextId(data.activities),
+    title: '社区急救体验日（模拟签到测试）',
+    type: 'training',
+    venue: '上海 · 红十字模拟实训室',
+    desc: '本场仅用于测试签到。注册用户和志愿者已预先报名，可在活动详情出示签到码。切换到管理员或企业/地点用户后，打开报名名单，扫码、选择二维码图片或手动签到。',
+    highlights: ['二维码签到', '手动签到', '模拟活动'],
+    startTime: now - hour,
+    endTime: now + 7 * 24 * hour,
+    capacity: 30,
+    organizerRole: 'venue',
+    organizerName: '企业/地点用户',
+    createdAt: now - 24 * hour,
+    reviewStatus: 'approved',
+    reviewedAt: now - 23 * hour,
+    reviewedBy: '管理员'
+  }
+  data.activities.unshift(activity)
+  for (const roleKey of ['member', 'volunteer']) {
+    data.enrollments.push({
+      id: nextId(data.enrollments), activityId: activity.id, roleKey,
+      ...demoDetails({ key: roleKey }, activity, now - 2 * hour)
+    })
+  }
+  data.attendanceDemoSeeded = true
+  return true
 }
 
 // 只在新建演示数据或升级旧版预设名额时运行。消费完 baseEnrolled 就移除它，

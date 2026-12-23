@@ -35,6 +35,33 @@
         <template v-else-if="row.type === 'signup'">
           <p v-if="row.activity"><AppIcon name="calendar" size="14" /> {{ dateTime(row.activity.startTime) }} 开始</p>
           <p v-if="row.activity"><AppIcon name="pin" size="14" /> {{ row.activity.venue }}</p>
+          <div class="signup-attendance" :class="{ 'is-checked': row.record.checkedInAt }">
+            <span class="signup-attendance-state">
+              <AppIcon :name="row.record.checkedInAt ? 'check' : 'ticket'" size="14" />
+              {{ row.record.checkedInAt ? '已签到' : '未签到' }}
+            </span>
+            <span v-if="row.record.checkedInAt" class="signup-attendance-meta">
+              {{ dateTime(row.record.checkedInAt) }} · {{ checkInMethodLabel(row.record.checkInMethod) }}
+            </span>
+            <span v-else-if="row.status === 'ongoing'" class="signup-attendance-meta">活动进行中，凭签到码签到</span>
+            <span v-else-if="row.status === 'upcoming'" class="signup-attendance-meta">活动开始后凭签到码签到</span>
+            <span v-else class="signup-attendance-meta">活动已结束，未签到</span>
+          </div>
+          <p v-if="row.record.checkedInAt && row.record.checkedInBy" class="signup-by">
+            签到操作人　{{ operatorLabel(row.record.checkedInBy) }}
+          </p>
+          <p v-if="row.record.checkedInAt" class="signup-lock">
+            <AppIcon name="lock" size="13" /> 已签到，报名不可取消或删除。
+          </p>
+          <button
+            v-if="row.ticket"
+            type="button"
+            class="ticket-button"
+            data-testid="show-ticket"
+            @click="openTicket(row)"
+          >
+            <AppIcon name="ticket" size="15" /> 出示签到码
+          </button>
           <details>
             <summary>报名信息</summary>
             <p>姓名　{{ row.record.fullName || '未填写' }}</p>
@@ -42,16 +69,20 @@
             <p v-if="row.record.emergencyContact">紧急联系人　{{ row.record.emergencyContact }}</p>
             <p v-if="row.record.emergencyPhone">紧急联系电话　{{ mask(row.record.emergencyPhone) }}</p>
             <p v-if="row.record.notes">备注　{{ row.record.notes }}</p>
+            <p v-if="row.record.checkedInAt">
+              签到信息　{{ dateTime(row.record.checkedInAt) }} · {{ checkInMethodLabel(row.record.checkInMethod) }}
+            </p>
           </details>
         </template>
         <template v-else>
           <StarRating :model-value="row.record.rating" readonly size="small" show-value />
           <p v-if="row.record.content" class="text">{{ row.record.content }}</p>
+          <p v-if="row.lockNote" class="review-rule">{{ row.lockNote }}</p>
         </template>
         <div class="record-actions">
           <router-link v-if="row.type === 'visit'" :to="'/checkins/' + row.record.locationId">查看详情</router-link>
           <button v-if="row.edit" class="edit" @click="begin(row, 'edit', $event)">{{ row.edit }}</button>
-          <button class="remove" @click="begin(row, 'remove', $event)">{{ row.remove }}</button>
+          <button v-if="row.remove" class="remove" @click="begin(row, 'remove', $event)">{{ row.remove }}</button>
         </div>
       </article>
       <div v-if="!visibleRows.length" class="empty">
@@ -85,6 +116,7 @@
         <template v-else>
           <div class="rating">我的评分 <StarRating v-model="draft.rating" size="large" show-value /></div>
           <label>评价内容<textarea v-model.trim="draft.content" rows="5" placeholder="分享你的体验"></textarea></label>
+          <p v-if="target.type === 'activity'" class="review-rule">活动结束且本人已报名并完成签到后，方可保存活动评价。</p>
         </template>
         <p v-if="error" role="alert">{{ error }}</p>
       </div>
@@ -94,20 +126,26 @@
       </footer>
     </form>
   </dialog>
+  <AttendanceTicket
+    v-if="ticketActivityId != null"
+    :activity-id="ticketActivityId"
+    @close="ticketActivityId = null"
+  />
 </template>
 
 <script setup>
 import { computed, ref, shallowRef, nextTick, onBeforeUnmount } from 'vue'
 import StarRating from './StarRating.vue'
 import EnrollmentDefaults from './EnrollmentDefaults.vue'
+import AttendanceTicket from './AttendanceTicket.vue'
 import { useUserStore } from '../stores/userStore'
 import { nicknameOf } from '../stores/profileStore'
 import { useLocationStore } from '../stores/locationStore'
 import { useCheckinStore } from '../stores/checkinStore'
 import { useReviewStore } from '../stores/reviewStore'
-import { useActivityStore, activityStatus, STATUS_META } from '../stores/activityStore'
+import { useActivityStore, activityStatus, reviewStatusOf, STATUS_META } from '../stores/activityStore'
 
-const { currentRoleKey } = useUserStore()
+const { currentRoleKey, getRole, can } = useUserStore()
 const { getLocationById } = useLocationStore()
 const visits = useCheckinStore()
 const places = useReviewStore()
@@ -120,38 +158,90 @@ const dateTime = ts => ts ? new Date(ts).toLocaleString('zh-CN', {
 }) : ''
 const mask = phone => phone ? phone.slice(0, 3) + ' **** ' + phone.slice(-4) : '未填写'
 
+// 打开记录弹窗期间跨过活动开始/结束时间也要自动刷新状态和签到入口。
+const now = ref(Date.now())
+const refreshNow = () => { now.value = Date.now() }
+const clockTimer = window.setInterval(refreshNow, 10000)
+document.addEventListener('visibilitychange', refreshNow)
+window.addEventListener('focus', refreshNow)
+
+function checkInMethodLabel(method) {
+  if (method === 'qr') return '扫码签到'
+  if (method === 'manual') return '手动签到'
+  if (method === 'simulated') return '模拟签到'
+  return '已签到'
+}
+
+function operatorLabel(value) {
+  if (!value) return ''
+  const text = String(value)
+  if (text === 'simulated' || text === 'system') return '系统模拟'
+  return getRole(text)?.name || text
+}
+
+const ticketActivityId = ref(null)
+function openTicket(row) {
+  ticketActivityId.value = row.record.activityId
+}
+
+// 旧版本留下的活动评价仍要保留展示和删除，但只有当前仍满足“结束 + 本人报名 + 已签到”
+// 的用户才能再次保存；其余用户不显示无效的“编辑评价”入口。
+function canSaveActivityReview(activityId) {
+  const activity = findEvent(Number(activityId))
+  if (!activity || reviewStatusOf(activity) !== 'approved' ||
+    activityStatus(activity) !== 'ended' || !can('review')) return false
+  const enrollment = events.enrollments.value.find(item => item.activityId === Number(activityId))
+  return !!enrollment?.checkedInAt
+}
+
 const checkins = computed(() => visits.checkins.value.map(record => ({
   type:'visit', key:record.id, record, label:'已打卡',
   title:record.locationName || getLocationById(record.locationId)?.name || '已移除的地点',
   edit:'编辑笔记', remove:'删除打卡', warning:'打卡记录和参观笔记将一起删除，无法恢复。'
 })).sort(recent))
 
-const signups = computed(() => events.enrollments.value.filter(mine).map(record => {
-  const activity = findEvent(record.activityId)
-  const status = activity && activityStatus(activity)
-  const active = activity && status !== 'ended'
-  return {
-    type:'signup', key:record.id, record, activity, title:activity?.title || '已移除的活动',
-    label:status ? STATUS_META[status].label : '已移除',
-    edit:active ? '修改报名信息' : '', remove:active ? '取消报名' : '删除报名记录',
-    warning:events.myReviewOf(record.activityId, record.roleKey)?.enrollmentId === record.id
-      ? '删除这条报名记录也会删除关联的模拟评价，无法恢复。'
-      : active ? '取消后将释放你的名额，重新报名时可能已满员。' : '这条报名记录将被删除，已发表的评价会保留。'
-  }
-}).sort(recent))
+const signups = computed(() => {
+  now.value // 读取时钟以建立响应式依赖
+  return events.enrollments.value.filter(mine).map(record => {
+    const activity = findEvent(record.activityId)
+    const status = activity && activityStatus(activity)
+    const active = !!activity && status !== 'ended'
+    const checked = !!record.checkedInAt
+    const linkedSimulated = events.myReviewOf(record.activityId, record.roleKey)?.enrollmentId === record.id
+    return {
+      type:'signup', key:record.id, record, activity, title:activity?.title || '已移除的活动',
+      status, label:status ? STATUS_META[status].label : '已移除',
+      ticket: !!activity,
+      edit:active ? '修改报名信息' : '',
+      remove:checked ? '' : active ? '取消报名' : '删除报名记录',
+      warning:linkedSimulated
+        ? '删除这条报名记录也会删除关联的模拟评价，无法恢复。'
+        : checked ? '已签到，报名不可取消。'
+        : active ? '取消后将释放你的名额，重新报名时可能已满员。' : '这条报名记录将被删除，已发表的评价会保留。'
+    }
+  }).sort(recent)
+})
 
 function reviewRows(records, type) {
   const place = type === 'place'
-  return records.filter(mine).map(record => ({
-    type, key:type + record.id, record, label:place ? '地点评价' : '活动评价',
-    title:place ? getLocationById(record.locationId)?.name || '已移除的地点'
-      : findEvent(record.activityId)?.title || '已移除的活动',
-    edit:'编辑评价', remove:'删除评价', warning:'评分和评价内容将从对应页面移除，无法恢复。'
-  }))
+  return records.filter(mine).map(record => {
+    const eligible = place || canSaveActivityReview(record.activityId)
+    return {
+      type, key:type + record.id, record, label:place ? '地点评价' : '活动评价',
+      title:place ? getLocationById(record.locationId)?.name || '已移除的地点'
+        : findEvent(record.activityId)?.title || '已移除的活动',
+      edit:eligible ? '编辑评价' : '', remove:'删除评价',
+      lockNote:place || eligible ? '' : '该评价为历史记录；当前未满足“已报名并完成签到”，仅可查看或删除。',
+      warning:'评分和评价内容将从对应页面移除，无法恢复。'
+    }
+  })
 }
-const reviews = computed(() => [
-  ...reviewRows(places.reviews.value, 'place'), ...reviewRows(events.reviews.value, 'activity')
-].sort(recent))
+const reviews = computed(() => {
+  now.value // 读取时钟以建立响应式依赖
+  return [
+    ...reviewRows(places.reviews.value, 'place'), ...reviewRows(events.reviews.value, 'activity')
+  ].sort(recent)
+})
 
 const sections = computed(() => [
   { key:'checkins', title:'地点打卡', icon:'pin', rows:checkins.value, path:'/map', link:'探索地图' },
@@ -177,7 +267,12 @@ const error = ref('')
 const notice = ref('')
 let trigger
 let timer
-onBeforeUnmount(() => clearTimeout(timer))
+onBeforeUnmount(() => {
+  clearTimeout(timer)
+  clearInterval(clockTimer)
+  document.removeEventListener('visibilitychange', refreshNow)
+  window.removeEventListener('focus', refreshNow)
+})
 function clearAction() {
   target.value = null
   draft.value = {}
@@ -198,6 +293,7 @@ function close() {
   clearAction()
   selected.value = null
   trigger = null
+  ticketActivityId.value = null
 }
 async function begin(row, mode, event) {
   trigger = event.currentTarget
@@ -221,7 +317,13 @@ function escape(event) {
 function remove(row) {
   const { id, activityId } = row.record
   if (row.type === 'visit') return visits.removeCheckin(id)
-  if (row.type === 'signup') return events.cancelEnroll(activityId, currentRoleKey.value)
+  if (row.type === 'signup') {
+    if (row.record.checkedInAt) {
+      error.value = '已签到，报名不可取消。'
+      return false
+    }
+    return events.cancelEnroll(activityId, currentRoleKey.value)
+  }
   return (row.type === 'place' ? places : events).removeReview(id)
 }
 function save(row) {
@@ -238,8 +340,14 @@ function save(row) {
     roleKey:currentRoleKey.value, userName:nicknameOf(currentRoleKey.value),
     rating:data.rating, content:data.content
   }
-  return row.type === 'place' ? places.addReview(row.record.locationId, review)
-    : events.addReview(row.record.activityId, review)
+  if (row.type === 'place') return places.addReview(row.record.locationId, review)
+  // store 对“原样重复提交”返回 false 以免无意义写入；这里视为保存成功。
+  const enrollment = events.enrollments.value.find(item => item.activityId === Number(row.record.activityId))
+  const nextName = nicknameOf(currentRoleKey.value, enrollment?.userName || currentRoleKey.value)
+  if (data.rating === row.record.rating &&
+    (data.content || '').trim() === (row.record.content || '') &&
+    nextName === (row.record.userName || '') && canSaveActivityReview(row.record.activityId)) return true
+  return events.addReview(row.record.activityId, review)
 }
 function apply() {
   const row = target.value
@@ -251,7 +359,21 @@ function apply() {
   error.value = ''
   const editing = action.value === 'edit'
   if (!(editing ? save(row) : remove(row))) {
-    if (!error.value) error.value = '操作未完成，请检查记录状态和浏览器存储空间。'
+    if (!error.value) {
+      if (row.type === 'signup') {
+        error.value = editing
+          ? '报名信息保存失败，请检查填写内容与活动状态。'
+          : '取消或删除报名失败，可能已完成签到或活动状态已变化，请刷新后重试。'
+      } else if (row.type === 'activity') {
+        error.value = editing
+          ? '评价提交失败：只有已报名并完成签到的用户可在活动结束后评价，请刷新后重试。'
+          : '删除评价失败，请刷新后重试。'
+      } else if (row.type === 'place') {
+        error.value = editing ? '评价提交失败，请稍后重试。' : '删除评价失败，请刷新后重试。'
+      } else {
+        error.value = '操作未完成，请检查记录状态和浏览器存储空间。'
+      }
+    }
     return
   }
   back()
@@ -298,6 +420,15 @@ h3 {font:700 18px/1.5 var(--serif); margin:10px 0 6px}
 p,details {color:var(--muted); line-height:1.7; margin-top:6px}
 p svg {vertical-align:middle}
 .text {white-space:pre-wrap; color:var(--ink)}
+.signup-attendance {display:flex; flex-wrap:wrap; align-items:center; gap:6px 10px; margin-top:8px; padding:8px 10px; border:1px solid var(--line); border-radius:10px; background:var(--soft)}
+.signup-attendance.is-checked {background:var(--tint)}
+.signup-attendance-state {display:inline-flex; align-items:center; gap:4px; color:var(--accent); font-size:12px; font-weight:700}
+.signup-attendance-meta {color:var(--muted); font-size:12px; line-height:1.5}
+.signup-by {font-size:12px}
+.signup-lock {display:flex; align-items:flex-start; gap:5px; color:var(--accent); font-size:12px; line-height:1.5}
+.ticket-button {display:inline-flex; align-items:center; justify-content:center; gap:5px; min-height:36px; margin-top:8px; padding:0 12px; border-radius:9px; background:var(--jujube); color:var(--on-wine); font-size:12.5px; font-weight:700; cursor:pointer; box-shadow:none}
+.ticket-button:hover {background:var(--jujube); color:var(--on-wine); filter:brightness(1.08)}
+.review-rule {font-size:12px; color:var(--muted); line-height:1.55}
 summary {cursor:pointer; color:var(--accent); padding:5px 0}
 .record-actions,footer {justify-content:flex-end; flex-wrap:wrap; margin-top:12px}
 .record-actions a {margin-right:auto; color:var(--accent)}
@@ -323,6 +454,7 @@ footer .confirm {background:var(--jujube); color:white}
   .filters button,footer button {flex:1; padding-inline:6px}
   .record-actions button {padding:10px}
   .rating {flex-wrap:wrap}
+  .ticket-button {width:100%}
 }
 @media(prefers-reduced-motion:no-preference){
   .records[open] {animation:rise .28s var(--ease-out)}

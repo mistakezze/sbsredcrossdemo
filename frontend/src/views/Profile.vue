@@ -106,6 +106,7 @@ const links = computed(() => admin.value ? ADMIN_SECTIONS : [
   guest.value ? { path:'/museum', icon:'book', label:'走进历史馆' } : { path:'/checkins', icon:'clipboard', label:'我的打卡记录' },
   ...(guest.value ? [{ path:'/map', icon:'map', label:'探索地图与路线' }] : []),
   { path:'/activities', icon:'calendar', label:'红十字活动' },
+  ...(can('publishActivity') ? [{ path:'/attendance', icon:'scan', label:'活动签到' }] : []),
   ...(can('uploadLocation') ? [{ path:'/places', icon:'building', label:'地点管理' }] : [])
 ])
 function logout() {

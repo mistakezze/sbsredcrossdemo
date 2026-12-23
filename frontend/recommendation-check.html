@@ -71,7 +71,7 @@
   <body>
     <main>
       <h1>推荐算法自动验证</h1>
-      <p>直接调用项目中的真实推荐模块，使用固定测试数据检查模型与排序结果。</p>
+      <p>使用固定样本验证推荐模型，并通过当前浏览器中的业务数据检查推荐结果。</p>
       <span class="status">正在运行</span>
       <pre id="result">Running...</pre>
     </main>
@@ -94,11 +94,13 @@
       import { useLocationStore } from '/src/stores/locationStore.js'
       import { useReviewStore } from '/src/stores/reviewStore.js'
       import { useCheckinStore } from '/src/stores/checkinStore.js'
-      import { useUserStore, ROLES } from '/src/stores/userStore.js'
+      import { useUserStore } from '/src/stores/userStore.js'
+      import { nicknameOf } from '/src/stores/profileStore.js'
+      import { buildVisits } from '/src/data/demoHistory.js'
+      import { HERITAGE_LOCATIONS } from '/src/data/heritageLocations.js'
       import {
         SIMULATED_REGISTERED_USERS,
-        SIMULATED_LOCATION_REVIEWS,
-        simulatedLocationCheckinsFor,
+        SIMULATED_USER_BY_ID,
         pickRandomRegisteredUsers
       } from '/src/data/demoUsers.js'
 
@@ -247,12 +249,14 @@
           sampledUsers.map(user => user.name)
         )
 
+        // 固定样本使用完整地点库，与当前账号的本地记录分开验证。
+        const visits = buildVisits(Date.UTC(2026, 0, 1))
         const simulatedLocationOptions = {
-          locations,
-          reviews: [...SIMULATED_LOCATION_REVIEWS, ...reviews],
-          checkins: simulatedLocationCheckinsFor(simulatedUser.id),
+          locations: HERITAGE_LOCATIONS,
+          reviews: visits.reviews,
+          checkins: visits.checkins.get(simulatedUser.id),
           currentRoleKey: simulatedUser.id,
-          roleNameOf: key => SIMULATED_REGISTERED_USERS.find(user => user.id === key)?.name || key
+          roleNameOf: key => SIMULATED_USER_BY_ID.get(key)?.name || key
         }
         const simulatedUserCF = fitUserCF(simulatedLocationOptions)
         const simulatedLowRank = fitLowRankPreference(simulatedLocationOptions)
@@ -291,13 +295,10 @@
         const currentRole = currentRoleKey.value
         const realPlaces = recommendPlaces({
           locations: realLocations.value,
-          reviews: [...realReviews.value, ...SIMULATED_LOCATION_REVIEWS],
-          checkins: [
-            ...realCheckins.value,
-            ...simulatedLocationCheckinsFor(currentRole)
-          ],
+          reviews: realReviews.value,
+          checkins: realCheckins.value,
           currentRoleKey: currentRole,
-          roleNameOf: key => ROLES.find(role => role.key === key)?.name || key,
+          roleNameOf: key => nicknameOf(key),
           limit: 4
         })
 
